@@ -101,8 +101,29 @@
       <button type="button" class="text-btn" data-action="frame">全景</button>
       <button type="button" class="text-btn" data-action="grid" aria-pressed="true">网格</button>
     </div>
-    <!-- 指北针：跟着视角转；平面图里永远朝上 -->
-    <div class="compass" aria-hidden="true"><span id="compass-needle">N</span></div>
+  </div>
+
+  <!-- ===================== 罗盘（在相机面板"下面"一层，被它挡住一部分） =====================
+       外圈刻度盘跟着视角转，N 永远指向真正的北；顶上的紫色小三角固定不动，表示"你正看向哪"。
+       中间的 HDG 是当前朝向的度数：0° 北、90° 东、180° 南、270° 西。
+       刻度线由 shell.js 生成，免得这里写几十行重复的线 -->
+  <div class="compass" aria-hidden="true">
+    <svg viewBox="-100 -100 200 200">
+      <g id="compass-dial">
+        <circle r="97" class="c-ring"/>
+        <circle r="64" class="c-inner"/>
+        <g id="compass-ticks"></g>
+        <path d="M0 -64V64M-64 0H64" class="c-cross"/>
+        <text class="c-label c-north" data-angle="0">N</text>
+        <text class="c-label" data-angle="90">E</text>
+        <text class="c-label" data-angle="180">S</text>
+        <text class="c-label" data-angle="270">W</text>
+      </g>
+      <path d="M0 -88L-6 -100H6Z" class="c-lubber"/>
+      <circle r="2.5" class="c-hub"/>
+      <text y="22" class="c-heading" id="compass-heading">000°</text>
+      <text y="34" class="c-heading-label">HDG</text>
+    </svg>
   </div>
 
   <!-- ===================== 底部状态栏 ===================== -->

@@ -41,6 +41,22 @@ export function createShell(handlers) {
 
   let toastTimer = null;
 
+  // —— 罗盘刻度：每 5° 一根短线，每 30° 一根长线，四个正方向最长 ——
+  const dial = $('#compass-dial');
+  const compassLabels = $$('.c-label');
+  let lastCompassDeg = Infinity;
+  const ticks = [];
+  for (let a = 0; a < 360; a += 5) {
+    const major = a % 30 === 0;
+    const cardinal = a % 90 === 0;
+    const inner = cardinal ? 84 : major ? 88 : 92;
+    const [x1, y1] = polar(a, 97);
+    const [x2, y2] = polar(a, inner);
+    const cls = cardinal ? 'c-tick c-tick-cardinal' : major ? 'c-tick c-tick-major' : 'c-tick';
+    ticks.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`);
+  }
+  $('#compass-ticks').innerHTML = ticks.join('');
+
   return {
     setMode(mode) {
       document.documentElement.dataset.mode = mode;
@@ -80,9 +96,22 @@ export function createShell(handlers) {
       if (hint !== undefined) $('#status-hint').innerHTML = hint;
     },
 
-    // 指北针：yaw 是相机水平朝向（弧度），0 = 面向北
+    // 罗盘：yaw 是相机水平朝向（弧度），0 = 面向北，往左转为正
     setCompass(yaw) {
-      $('#compass-needle').style.transform = `rotate(${yaw}rad)`;
+      const deg = THREE_DEG(yaw);
+      if (Math.abs(deg - lastCompassDeg) < 0.05) return; // 没怎么转，就不动界面（省电）
+      lastCompassDeg = deg;
+      // 刻度盘转过 yaw，N 就落在真正的北边
+      dial.setAttribute('transform', `rotate(${deg})`);
+      // 四个字母各自反着转回来，保持正立
+      for (const label of compassLabels) {
+        const a = Number(label.dataset.angle);
+        const [x, y] = polar(a, 78);
+        label.setAttribute('transform', `translate(${x} ${y}) rotate(${-deg})`);
+      }
+      // 朝向度数：北 0°、东 90°……
+      const heading = ((-deg % 360) + 360) % 360;
+      $('#compass-heading').textContent = `${String(Math.round(heading) % 360).padStart(3, '0')}°`;
     },
 
     showDossier({ index, total, title, note }) {
@@ -140,6 +169,14 @@ export function createShell(handlers) {
 
 function hideDossier() {
   document.getElementById('dossier').hidden = true;
+}
+
+const THREE_DEG = (rad) => (rad * 180) / Math.PI;
+
+// 罗盘上的点：角度 a（0° 在正上方，顺时针），半径 r → SVG 坐标
+function polar(a, r) {
+  const t = (a * Math.PI) / 180;
+  return [+(Math.sin(t) * r).toFixed(2), +(-Math.cos(t) * r).toFixed(2)];
 }
 
 // 坐标显示成 "X  3.50 m   Z 12.00 m"

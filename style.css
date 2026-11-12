@@ -1,6 +1,6 @@
 /* ============================================================
    style.css —— 界面样式
-   风格：黑白灰为底，亮紫色表示"当前/选中/可操作"，金色只用于"正在看的作品"。
+   风格：黑白灰为底，只用一种强调色——亮紫色，表示"当前/选中/可操作"。
    方角、1px 细线、斜切角、中英双语小标签。界面贴在屏幕四边，中间留给 3D 画面。
    ============================================================ */
 
@@ -17,8 +17,6 @@
   --signal: #b14dff;                      /* 亮紫：当前、选中、主要操作 */
   --signal-soft: rgba(177, 77, 255, 0.16);
   --signal-glow: rgba(177, 77, 255, 0.45);
-  --gold: #d8b25a;                        /* 金色点缀：正在看的作品 */
-  --gold-soft: rgba(216, 178, 90, 0.14);
 
   --panel: rgba(11, 11, 13, 0.82);        /* 面板：半透明黑 */
 
@@ -264,11 +262,10 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   position: fixed;
   right: var(--gap);
   bottom: calc(var(--status-h) + var(--gap));
-  display: grid;
-  grid-template-columns: auto auto;
-  grid-template-areas: "seg compass" "row compass";
-  gap: 8px 12px;
-  align-items: center;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
   padding: 10px 12px;
   background: var(--panel);
   border: 1px solid var(--line);
@@ -277,10 +274,7 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   clip-path: polygon(var(--cut) 0, 100% 0, 100% 100%, 0 100%, 0 var(--cut));
   z-index: 5;
 }
-.dock .segmented { grid-area: seg; }
-.dock .dock-row { grid-area: row; display: flex; gap: 4px; }
-.dock .compass { grid-area: compass; }
-html[data-mode="exhibit"] .dock { grid-template-areas: "row compass"; }
+.dock .dock-row { display: flex; gap: 4px; }
 
 .segmented { display: flex; border: 1px solid var(--line-strong); }
 .segmented button {
@@ -311,43 +305,54 @@ html[data-mode="exhibit"] .dock { grid-template-areas: "row compass"; }
 .text-btn[aria-pressed="true"] { border-color: var(--signal); color: var(--signal); }
 .text-btn[aria-pressed="false"] { color: var(--muted); }
 
-/* 指北针：一个圆 + 刻度 + 紫色指针 */
+/* ===================== 罗盘 =====================
+   放在相机面板"下面"一层（z-index 更小），下半部分被面板挡住、右边被屏幕边缘切掉一点，
+   像仪表从界面后面露出来。它不接收鼠标，不会挡住点击 */
 .compass {
-  position: relative;
-  width: 64px; height: 64px;
-  border: 1px solid var(--line-strong);
-  border-radius: 50%;
-  background:
-    repeating-conic-gradient(from -1deg, var(--line-strong) 0 2deg, transparent 2deg 30deg);
+  --compass-size: 190px;
+  position: fixed;
+  right: calc(var(--compass-size) * -0.2);
+  bottom: calc(var(--status-h) + var(--gap) + 44px);
+  width: var(--compass-size);
+  height: var(--compass-size);
+  z-index: 4;                 /* 相机面板是 5，所以面板盖在罗盘上 */
+  pointer-events: none;
 }
-.compass::after {
-  /* 中间挖空，只留一圈刻度 */
-  content: "";
-  position: absolute;
-  inset: 6px;
-  border-radius: 50%;
-  background: var(--ink);
-}
-#compass-needle {
-  position: absolute;
-  inset: 0;
-  z-index: 1;
-  display: flex;
-  justify-content: center;
-  padding-top: 8px;
+html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) + 14px); }
+.compass svg { width: 100%; height: 100%; overflow: visible; }
+
+.c-ring { fill: rgba(11, 11, 13, 0.55); stroke: var(--line-strong); stroke-width: 1; }
+.c-inner { fill: none; stroke: var(--line); stroke-width: 1; stroke-dasharray: 2 5; }
+.c-cross { stroke: var(--line); stroke-width: 0.75; }
+.c-tick { stroke: var(--dim); stroke-width: 1; }
+.c-tick-major { stroke: var(--muted); stroke-width: 1.4; }
+.c-tick-cardinal { stroke: var(--paper); stroke-width: 2; }
+.c-label {
+  fill: var(--muted);
   font-family: var(--font-label);
   font-weight: 700;
   font-size: 13px;
-  color: var(--signal);
-  transition: transform 0.08s linear;
+  letter-spacing: 0.05em;
+  text-anchor: middle;
+  dominant-baseline: central;
 }
-#compass-needle::after {
-  content: "";
-  position: absolute;
-  top: 24px; left: 50%;
-  width: 2px; height: 22px;
-  margin-left: -1px;
-  background: linear-gradient(var(--signal), transparent);
+.c-label.c-north { fill: var(--signal); font-size: 16px; }
+/* 顶上固定的紫色小三角：你正看向的方向 */
+.c-lubber { fill: var(--signal); filter: drop-shadow(0 0 4px var(--signal-glow)); }
+.c-hub { fill: var(--signal); }
+.c-heading {
+  fill: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 13px;
+  text-anchor: middle;
+}
+.c-heading-label {
+  fill: var(--dim);
+  font-family: var(--font-label);
+  font-weight: 600;
+  font-size: 8px;
+  letter-spacing: 0.25em;
+  text-anchor: middle;
 }
 
 /* ===================== 底部状态栏 ===================== */
@@ -374,12 +379,11 @@ html[data-mode="exhibit"] .dock { grid-template-areas: "row compass"; }
   padding-left: 10px;
   border-left: 3px solid var(--signal);
 }
-html[data-mode="exhibit"] .status-mode { border-left-color: var(--gold); }
 .status-coord { font-family: var(--font-mono); font-variant-numeric: tabular-nums; color: var(--paper); min-width: 190px; }
 .status-hint { margin-left: auto; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .status-hint b { color: var(--paper); font-weight: 500; }
 
-/* ===================== 作品信息（金色） ===================== */
+/* ===================== 作品信息 ===================== */
 .dossier {
   position: fixed;
   right: var(--gap);
@@ -388,14 +392,14 @@ html[data-mode="exhibit"] .status-mode { border-left-color: var(--gold); }
   padding: 18px 20px 16px;
   background: var(--panel);
   border: 1px solid var(--line);
-  border-top: 3px solid var(--gold);
+  border-top: 3px solid var(--signal);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
   z-index: 6;
   animation: wipe-in 0.45s cubic-bezier(.22, .8, .2, 1);
 }
-.dossier .kicker { color: var(--gold); }
+.dossier .kicker { color: var(--signal); }
 .dossier h2 {
   margin: 8px 0 0;
   font-size: 24px;
@@ -421,9 +425,9 @@ html[data-mode="exhibit"] .status-mode { border-left-color: var(--gold); }
   cursor: pointer;
   transition: border-color 0.2s, background 0.2s;
 }
-.dossier-actions button:hover { border-color: var(--gold); }
-.dossier-actions .primary { background: var(--gold); border-color: var(--gold); color: var(--ink); font-weight: 600; padding: 0 18px; }
-.dossier-actions .primary:hover { background: #e6c472; }
+.dossier-actions button:hover { border-color: var(--signal); }
+.dossier-actions .primary { background: var(--signal); border-color: var(--signal); color: #fff; font-weight: 600; padding: 0 18px; }
+.dossier-actions .primary:hover { background: #c172ff; }
 
 /* ===================== 小提示 ===================== */
 #toast {
@@ -474,9 +478,12 @@ html[data-mode="exhibit"] .status-mode { border-left-color: var(--gold); }
   .tool:last-child { border-right: 0; }
 
   .dock { bottom: auto; top: calc(var(--topbar-h) + var(--gap)); }
-  .compass { width: 48px; height: 48px; }
-  #compass-needle { padding-top: 4px; font-size: 11px; }
-  #compass-needle::after { top: 18px; height: 16px; }
+  /* 窄屏：罗盘缩小，躲在顶上的相机面板后面 */
+  .compass, html[data-mode="exhibit"] .compass {
+    --compass-size: 130px;
+    bottom: auto;
+    top: calc(var(--topbar-h) + var(--gap) + 66px);
+  }
 
   .status-hint { display: none; }
   .statusbar { gap: 14px; padding: 0 12px; }
