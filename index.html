@@ -1,9 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" data-mode="build">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>数字美术馆</title>
+  <!-- 两种英文字体：窄体用于标签和数字，等宽用于坐标。中文用系统自带字体 -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap">
   <link rel="stylesheet" href="style.css">
 
   <!-- Three.js 从 CDN 加载，固定版本 0.160.0；代码里写 import 'three' 就会到这里找。
@@ -18,28 +22,110 @@
   </script>
 </head>
 <body>
-  <!-- 3D 画面画在这里 -->
+  <!-- 3D 画面画在这里（铺满整个窗口），界面浮在它上面 -->
   <div id="stage"></div>
 
-  <!-- 左上角：当前模式 -->
-  <div id="topbar" class="panel">
-    <span class="title" id="gallery-name">数字美术馆</span>
-    <span class="divider"></span>
-    <span id="mode-label">展览 · 俯瞰</span>
+  <!-- ===================== 顶栏 ===================== -->
+  <header class="topbar">
+    <div class="brand">
+      <span class="brand-mark" aria-hidden="true"></span>
+      <div class="brand-text">
+        <p class="kicker">DIGITAL GALLERY</p>
+        <h1 id="gallery-name">数字美术馆</h1>
+      </div>
+    </div>
+
+    <!-- 模式切换：建筑 / 展览 -->
+    <nav class="mode-switch" aria-label="模式">
+      <button type="button" data-mode-btn="build" aria-pressed="true">
+        <span class="idx">01</span>
+        <span class="label">建筑<small>BUILD</small></span>
+      </button>
+      <button type="button" data-mode-btn="exhibit" aria-pressed="false">
+        <span class="idx">02</span>
+        <span class="label">展览<small>EXHIBIT</small></span>
+      </button>
+    </nav>
+
+    <!-- 图纸里有多少东西（真实数据） -->
+    <dl class="stats">
+      <div><dt>地面<small>FLOORS</small></dt><dd id="stat-floors">0</dd></div>
+      <div><dt>墙<small>WALLS</small></dt><dd id="stat-walls">0</dd></div>
+      <div><dt>作品<small>WORKS</small></dt><dd id="stat-artworks">0</dd></div>
+    </dl>
+  </header>
+
+  <!-- ===================== 左侧工具栏：建筑模式 ===================== -->
+  <aside class="rail" data-for="build" aria-label="建筑工具">
+    <p class="rail-title">TOOLS<span>工具</span></p>
+    <button type="button" class="tool" data-tool="select" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg>
+      <span>选择</span><kbd>V</kbd>
+    </button>
+    <button type="button" class="tool" data-tool="floor" disabled title="M2b 开放">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 12h16M12 6v12" class="thin"/></svg>
+      <span>地面</span><em>SOON</em>
+    </button>
+    <button type="button" class="tool" data-tool="wall" disabled title="M2b 开放">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V8l8-4 8 4v10"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="18" r="1.6"/></svg>
+      <span>墙</span><em>SOON</em>
+    </button>
+    <button type="button" class="tool" data-tool="art" disabled title="M3 开放">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 16l4-4 3 3 3-4 4 5" class="thin"/></svg>
+      <span>作品</span><em>SOON</em>
+    </button>
+  </aside>
+
+  <!-- ===================== 左侧工具栏：展览模式 ===================== -->
+  <aside class="rail" data-for="exhibit" aria-label="视角">
+    <p class="rail-title">VIEW<span>视角</span></p>
+    <button type="button" class="tool" data-view="overview" aria-pressed="true">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 14l9 5 9-5" class="thin"/></svg>
+      <span>俯瞰</span>
+    </button>
+    <button type="button" class="tool" data-view="walk" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 21l4-6 4 6M7 11h10"/></svg>
+      <span>漫步</span>
+    </button>
+  </aside>
+
+  <!-- ===================== 右下角：相机控制 ===================== -->
+  <div class="dock" aria-label="相机">
+    <div class="segmented" data-for="build">
+      <button type="button" data-cam="persp" aria-pressed="true">透视</button>
+      <button type="button" data-cam="plan" aria-pressed="false">平面图</button>
+    </div>
+    <div class="dock-row">
+      <button type="button" class="icon-btn" data-action="zoom-out" aria-label="拉远">−</button>
+      <button type="button" class="icon-btn" data-action="zoom-in" aria-label="拉近">+</button>
+      <button type="button" class="text-btn" data-action="frame">全景</button>
+      <button type="button" class="text-btn" data-action="grid" aria-pressed="true">网格</button>
+    </div>
+    <!-- 指北针：跟着视角转；平面图里永远朝上 -->
+    <div class="compass" aria-hidden="true"><span id="compass-needle">N</span></div>
   </div>
 
-  <!-- 左下角：操作提示（内容由 viewer.js 根据当前视角填写） -->
-  <div id="hint" class="panel"></div>
+  <!-- ===================== 底部状态栏 ===================== -->
+  <footer class="statusbar">
+    <span class="status-mode" id="status-mode">BUILD · 选择</span>
+    <span class="status-coord" id="status-coord">X —  Z —</span>
+    <span class="status-hint" id="status-hint"></span>
+  </footer>
 
-  <!-- 底部中间：作品信息卡 -->
-  <div id="info-card" class="panel hidden">
-    <div class="info-title" id="info-title"></div>
-    <div class="info-note" id="info-note"></div>
-    <div class="info-back">按任意移动键或 Esc 返回</div>
-  </div>
+  <!-- ===================== 作品信息（展览模式点画后出现） ===================== -->
+  <section class="dossier" id="dossier" aria-live="polite" hidden>
+    <p class="kicker" id="dossier-index">WORK 01 / 04</p>
+    <h2 id="dossier-title"></h2>
+    <p class="dossier-note" id="dossier-note"></p>
+    <div class="dossier-actions">
+      <button type="button" data-action="prev-work" aria-label="上一幅">‹ 上一幅</button>
+      <button type="button" data-action="back" class="primary">返回</button>
+      <button type="button" data-action="next-work" aria-label="下一幅">下一幅 ›</button>
+    </div>
+  </section>
 
-  <!-- 屏幕中间偶尔弹出的小提示 -->
-  <div id="toast" class="panel hidden"></div>
+  <!-- 屏幕上方偶尔弹出的小提示 -->
+  <div id="toast" role="status" hidden></div>
 
   <script type="module" src="src/main.js"></script>
 </body>

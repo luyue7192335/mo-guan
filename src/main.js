@@ -1,76 +1,160 @@
 // ============================================================
-//  main.js —— 入口
-//  启动 3D 场景 → 读入数据 → 按数据建出展厅 → 交给展览模式控制镜头
-//  （M2 起这里还负责切换 建筑 / 展览 模式）
+//  main.js —— 入口 + 模式切换
+//  启动 3D 场景 → 读入数据 → 按数据建出展厅 →
+//  建筑模式交给 editor，展览模式交给 viewer；这里负责在两者之间切换。
 // ============================================================
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import { state, loadInitialData } from './state.js';
-import { setupLighting, createGrid } from './scene/lighting.js';
+import { createLighting, createGrid } from './scene/lighting.js';
 import { buildWorld } from './scene/world.js';
-import { createViewer } from './viewer/viewer.js';
+import { createViewer, computeBounds } from './viewer/viewer.js';
+import { createEditor } from './editor/editor.js';
+import { createShell } from './ui/shell.js';
 
-// —— 画布与渲染器 ——
+// ---------------- 画布与渲染器 ----------------
 const stage = document.getElementById('stage');
 const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
 renderer.setSize(window.innerWidth, window.innerHeight);
 stage.appendChild(renderer.domElement);
+const canvas = renderer.domElement;
 
 const scene = new THREE.Scene();
-const camera = new THREE.PerspectiveCamera(
+// 透视相机：展览模式、建筑模式的"透视"都用它
+const perspCamera = new THREE.PerspectiveCamera(
   CONFIG.fieldOfView, window.innerWidth / window.innerHeight, 0.05, 200,
 );
+// 正交相机：建筑模式的"平面图"用它（没有近大远小）
+const orthoCamera = new THREE.OrthographicCamera(-10, 10, 10, -10, 0.1, 200);
 
-setupLighting(scene);
+const lighting = createLighting(scene);
 const grid = createGrid();
 scene.add(grid);
 // 网格放在"第 1 层"：主相机能看到，拍地面倒影的镜像相机（只看第 0 层）看不到，
 // 否则网格会出现在地面倒影里
 grid.traverse((o) => o.layers.set(1));
-camera.layers.enable(1);
+perspCamera.layers.enable(1);
+orthoCamera.layers.enable(1);
 
-// —— 按图纸施工 ——
-const data = loadInitialData();
-document.getElementById('gallery-name').textContent = data.name;
-let world = buildWorld(state.data);
+// ---------------- 按图纸施工 ----------------
+loadInitialData();
+const world = buildWorld(state.data);
 scene.add(world.root);
 
-// —— 展览模式 ——
-const viewer = createViewer({
-  camera,
-  canvas: renderer.domElement,
-  getData: () => state.data,
-  getWorld: () => world,
-  grid,
-  toast,
+// ---------------- 界面 + 两个模式 ----------------
+let mode = null;
+
+const shell = createShell({
+  onMode: (m) => setMode(m),
+  onTool: (t) => editor.setTool(t),
+  onView: (v) => viewer.setView(v),
+  onCam: (c) => editor.setCamView(c),
+  onAction: handleAction,
+});
+shell.setGalleryName(state.data.name);
+shell.setStats(state.data);
+
+const editor = createEditor({
+  canvas,
+  perspCamera,
+  orthoCamera,
+  shell,
+  getBounds: () => computeBounds(state.data),
 });
 
-// —— 主循环：每帧更新镜头，然后画一帧 ——
+const viewer = createViewer({
+  camera: perspCamera,
+  canvas,
+  getData: () => state.data,
+  getWorld: () => world,
+  shell,
+});
+
+// 建筑 ↔ 展览。两边交接"俯瞰参数"，所以切换时视角是连着的
+function setMode(next) {
+  if (next === mode) return;
+  const previous = mode;
+  mode = next;
+  shell.setMode(mode);
+  lighting.setMode(mode);
+  world.setMode(mode);
+  grid.setMode(mode);
+
+  if (mode === 'exhibit') {
+    editor.deactivate();
+    viewer.enter(previous ? editor.orbit : null);
+  } else {
+    const orbit = previous ? viewer.exit() : null;
+    editor.activate(orbit);
+  }
+}
+
+// 屏幕按钮（data-action）
+function handleAction(name) {
+  const inBuild = mode === 'build';
+  switch (name) {
+    case 'zoom-in': inBuild ? editor.zoomStep(-1) : viewer.zoomStep(-1); break;
+    case 'zoom-out': inBuild ? editor.zoomStep(1) : viewer.zoomStep(1); break;
+    case 'frame': inBuild ? editor.frameAll() : viewer.frameAll(); break;
+    case 'grid': toggleGrid(); break;
+    case 'back': viewer.back(); break;
+    case 'prev-work': viewer.prevArtwork(); break;
+    case 'next-work': viewer.nextArtwork(); break;
+    default: break;
+  }
+}
+
+function toggleGrid() {
+  grid.visible = !grid.visible;
+  shell.setGrid(grid.visible);
+}
+
+// 全局捷径：Tab 切换模式、G 网格（两个模式都能用）
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'Tab') {
+    e.preventDefault();
+    setMode(mode === 'build' ? 'exhibit' : 'build');
+  } else if (e.code === 'KeyG' && !e.repeat) {
+    toggleGrid();
+  }
+});
+
+// 右键菜单、中键自动滚动都会打断拖动，在画布上关掉
+canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
+
+setMode(CONFIG.startMode);
+
+// ---------------- 主循环：每帧更新相机，然后画一帧 ----------------
 const clock = new THREE.Clock();
+const lookDir = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1); // 卡顿时别一下子"瞬移"
-  viewer.update(dt);
+  let camera = perspCamera;
+  if (mode === 'build') {
+    editor.update(dt);
+    camera = editor.camera;
+  } else {
+    viewer.update(dt);
+  }
+  // 指北针：平面图永远北朝上；其他时候按相机朝向转
+  if (camera === orthoCamera) {
+    shell.setCompass(0);
+  } else {
+    camera.getWorldDirection(lookDir);
+    shell.setCompass(Math.atan2(-lookDir.x, -lookDir.z));
+  }
   renderer.render(scene, camera);
 });
 
-// —— 窗口大小变化 ——
+// ---------------- 窗口大小变化 ----------------
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  perspCamera.aspect = window.innerWidth / window.innerHeight;
+  perspCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
-
-// —— 屏幕中间的小提示，2 秒后自动消失 ——
-let toastTimer = null;
-function toast(message) {
-  const el = document.getElementById('toast');
-  el.textContent = message;
-  el.classList.remove('hidden');
-  clearTimeout(toastTimer);
-  toastTimer = setTimeout(() => el.classList.add('hidden'), 2000);
-}
 
 // 调试用：在浏览器控制台输入 gallery.data 可以看到当前的"图纸"
 window.gallery = state;

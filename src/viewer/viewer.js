@@ -1,7 +1,8 @@
 // ============================================================
 //  viewer.js —— 展览模式总控
-//  两种视角：俯瞰（默认）/ 第一人称（按 O 切换）
-//  三种状态：自由看 → 飞向作品 → 停在作品前（→ 飞回来）
+//  两种视角：俯瞰（默认）/ 漫步（第一人称）
+//  三种阶段：自由看 → 飞向作品 → 停在作品前（→ 飞回来）
+//  所有操作都有屏幕按钮；键盘只是捷径（WASD 移动、Esc 返回）
 // ============================================================
 
 import * as THREE from 'three';
@@ -9,7 +10,9 @@ import { CONFIG } from '../config.js';
 import { findWall } from '../state.js';
 import { OverviewControls } from './overviewControls.js';
 import { WalkControls } from './walkControls.js';
-import { computeFocusPose, CameraFlight, showInfoCard, hideInfoCard } from './focus.js';
+import { findOpenSpot } from './collision.js';
+import { computeFocusPose, CameraFlight } from './focus.js';
+import { formatCoord } from '../ui/shell.js';
 
 const MOVE_KEYS = {
   KeyW: ['forward', 1], ArrowUp: ['forward', 1],
@@ -18,21 +21,17 @@ const MOVE_KEYS = {
   KeyA: ['right', -1], ArrowLeft: ['right', -1],
 };
 
-const HINTS = {
-  overview: [
-    ['WASD', '平移'], ['右键拖动', '旋转'], ['滚轮', '缩放'],
-    ['左键', '点作品'], ['O', '第一人称'], ['G', '网格'],
-  ],
-  walk: [
-    ['WASD', '走动'], ['Shift', '快走'], ['右键拖动', '转头'],
-    ['左键', '点作品'], ['O', '回到俯瞰'],
-  ],
+const HINT = {
+  overview: '<b>WASD</b> 平移 · <b>右键拖</b> 旋转 · <b>滚轮</b> 缩放 · <b>点作品</b> 走近看',
+  walk: '<b>WASD</b> 走动 · <b>Shift</b> 快走 · <b>右键拖</b> 转头 · <b>点作品</b> 走近看',
+  focused: '<b>返回</b> 或 <b>Esc</b> / 任意移动键离开',
 };
 
-export function createViewer({ camera, canvas, getData, getWorld, grid, toast }) {
+export function createViewer({ camera, canvas, getData, getWorld, shell }) {
   const overview = new OverviewControls();
   const walk = new WalkControls();
 
+  let active = false;
   let view = 'overview';   // 'overview' | 'walk'
   let phase = 'free';      // 'free' | 'flying' | 'focused'
   let flight = null;       // 正在进行的镜头飞行
@@ -43,14 +42,44 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
   const raycaster = new THREE.Raycaster();
   const pointer = new THREE.Vector2();
 
-  // —— 初始：俯瞰整个展厅，斜着一点看更有立体感 ——
-  overview.frame(computeBounds(getData()));
-  overview.yaw = -0.45;
-  overview.apply(camera);
-  updateHud();
+  // ---------------- 进入 / 离开展览模式 ----------------
+  // orbit：建筑模式当前的视角参数，进来时从同一个角度开始
+  function enter(orbit) {
+    active = true;
+    view = 'overview';
+    phase = 'free';
+    flight = null;
+    focusedId = null;
+    if (orbit) {
+      overview.copyFrom(orbit);
+    } else {
+      // 直接以展览模式打开网页时：斜着看整个展厅
+      overview.frame(computeBounds(getData()));
+      overview.yaw = -0.45;
+    }
+    overview.apply(camera);
+    refreshUi();
+  }
+
+  // 离开时把俯瞰参数交回去，建筑模式从这里接着看
+  function exit() {
+    active = false;
+    keys.clear();
+    flight = null;
+    focusedId = null;
+    shell.hideDossier();
+    canvas.style.cursor = 'default';
+    if (view === 'walk') {
+      overview.target.x = walk.position.x;
+      overview.target.z = walk.position.z;
+      overview.yaw = walk.yaw;
+    }
+    return overview;
+  }
 
   // ---------------- 每帧调用 ----------------
   function update(dt) {
+    if (!active) return;
     if (flight) {
       flight.update(dt);
       return;
@@ -62,9 +91,11 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
     if (view === 'overview') {
       overview.update(dt, move, fast);
       overview.apply(camera);
+      shell.setStatus({ coord: formatCoord(overview.target.x, overview.target.z) });
     } else {
       walk.update(dt, move, fast, getData().walls);
       walk.apply(camera);
+      shell.setStatus({ coord: formatCoord(walk.position.x, walk.position.z) });
     }
   }
 
@@ -88,10 +119,11 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
     });
   }
 
-  // 点了一幅作品：飞到它正前方
+  // 走近一幅作品
   function focusArtwork(artworkId) {
     const data = getData();
-    const artwork = data.artworks.find((a) => a.id === artworkId);
+    const index = data.artworks.findIndex((a) => a.id === artworkId);
+    const artwork = data.artworks[index];
     const wall = artwork && findWall(data, artwork.wallId);
     if (!wall) return;
 
@@ -100,61 +132,83 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
       returnPose = { position: camera.position.clone(), quaternion: camera.quaternion.clone() };
     }
     focusedId = artworkId;
-    hideInfoCard();
-    setHintVisible(false); // 看画时收起左下角的操作提示
-    flyTo(computeFocusPose(artwork, wall, camera), CONFIG.focusDuration, () => {
+    shell.hideDossier();
+    flyTo(computeFocusPose(artwork, wall, camera, shell.focusInsets()), CONFIG.focusDuration, () => {
       phase = 'focused';
-      showInfoCard(artwork);
+      shell.showDossier({
+        index: index + 1,
+        total: data.artworks.length,
+        title: artwork.title,
+        note: artwork.note,
+      });
+      refreshUi();
     });
+    refreshUi();
   }
 
-  // 离开作品：俯瞰时飞回原处；第一人称时"落地"继续走
+  // 上一幅 / 下一幅（按图纸里的顺序）
+  function stepArtwork(delta) {
+    const list = getData().artworks;
+    if (!list.length || phase === 'flying') return;
+    const i = list.findIndex((a) => a.id === focusedId);
+    const next = list[(i + delta + list.length) % list.length];
+    focusArtwork(next.id);
+  }
+
+  // 离开作品：俯瞰时飞回原处；漫步时"落地"继续走
   function exitFocus() {
-    if (!focusedId) return;
+    if (!focusedId || phase === 'flying') return;
     focusedId = null;
-    hideInfoCard();
-    setHintVisible(true);
+    shell.hideDossier();
     if (view === 'overview') {
-      flyTo(returnPose, CONFIG.focusDuration, () => { phase = 'free'; });
+      flyTo(returnPose, CONFIG.focusDuration, () => { phase = 'free'; refreshUi(); });
     } else {
       walk.setFromCamera(camera);
       walk.update(0, { forward: 0, right: 0 }, false, getData().walls); // 只做一次防穿墙
-      flyTo(walk.getPose(), CONFIG.focusDuration * 0.5, () => { phase = 'free'; });
+      flyTo(walk.getPose(), CONFIG.focusDuration * 0.5, () => { phase = 'free'; refreshUi(); });
     }
+    refreshUi();
   }
 
-  // 俯瞰 ↔ 第一人称
-  function toggleView() {
-    if (phase !== 'free') return;
-    if (view === 'overview') {
-      view = 'walk';
-      walk.position.x = overview.target.x;
-      walk.position.z = overview.target.z;
+  // 俯瞰 ↔ 漫步
+  function setView(next) {
+    if (next === view || phase !== 'free') return;
+    view = next;
+    if (view === 'walk') {
+      // 落在俯瞰注视点附近的一块空地上，面朝原来的方向
+      const spot = findOpenSpot(overview.target, getData(), CONFIG.bodyRadius);
+      walk.position.x = spot.x;
+      walk.position.z = spot.z;
       walk.yaw = overview.yaw;
       walk.pitch = 0;
-      walk.update(0, { forward: 0, right: 0 }, false, getData().walls);
-      flyTo(walk.getPose(), CONFIG.focusDuration * 1.2, () => { phase = 'free'; });
+      flyTo(walk.getPose(), CONFIG.focusDuration * 1.2, () => { phase = 'free'; refreshUi(); });
     } else {
-      view = 'overview';
       overview.target.x = walk.position.x;
       overview.target.z = walk.position.z;
       overview.yaw = walk.yaw;
-      flyTo(overview.getPose(), CONFIG.focusDuration * 1.2, () => { phase = 'free'; });
+      flyTo(overview.getPose(), CONFIG.focusDuration * 1.2, () => { phase = 'free'; refreshUi(); });
     }
-    updateHud();
+    refreshUi();
+  }
+
+  // 全景：俯瞰时把整个展厅放进画面
+  function frameAll() {
+    if (view !== 'overview' || phase !== 'free') return;
+    overview.frame(computeBounds(getData()));
+  }
+
+  function zoomStep(direction) {
+    if (view === 'overview' && phase === 'free') overview.zoom(direction * 300);
   }
 
   // ---------------- 界面 ----------------
-  function updateHud() {
-    document.getElementById('mode-label').textContent =
-      view === 'overview' ? '展览 · 俯瞰' : '展览 · 第一人称';
-    document.getElementById('hint').innerHTML = HINTS[view]
-      .map(([key, label]) => `<kbd>${key}</kbd>${label}`)
-      .join('&emsp;');
-  }
-
-  function setHintVisible(visible) {
-    document.getElementById('hint').style.opacity = visible ? '1' : '0';
+  function refreshUi() {
+    shell.setView(view);
+    shell.setZoomEnabled(view === 'overview');
+    shell.setStatus({
+      mode: `EXHIBIT · ${view === 'overview' ? '俯瞰' : '漫步'}${focusedId ? ' · 观看作品' : ''}`,
+      hint: focusedId ? HINT.focused : HINT[view],
+    });
   }
 
   // ---------------- 鼠标 ----------------
@@ -172,9 +226,8 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
   let dragging = false;
   let downAt = null;
 
-  canvas.addEventListener('contextmenu', (e) => e.preventDefault());
-
   canvas.addEventListener('pointerdown', (e) => {
+    if (!active) return;
     if (e.button === 2) {
       dragging = true;
       canvas.setPointerCapture(e.pointerId);
@@ -184,10 +237,10 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
   });
 
   canvas.addEventListener('pointermove', (e) => {
+    if (!active) return;
     if (dragging) {
       if (phase !== 'free') return;
-      const c = view === 'overview' ? overview : walk;
-      c.rotate(e.movementX, e.movementY);
+      (view === 'overview' ? overview : walk).rotate(e.movementX, e.movementY);
       return;
     }
     // 鼠标移到作品上变成小手
@@ -197,6 +250,7 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
   });
 
   canvas.addEventListener('pointerup', (e) => {
+    if (!active) return;
     if (e.button === 2) {
       dragging = false;
       return;
@@ -211,37 +265,40 @@ export function createViewer({ camera, canvas, getData, getWorld, grid, toast })
   });
 
   canvas.addEventListener('wheel', (e) => {
+    if (!active) return;
     e.preventDefault();
     if (view === 'overview' && phase === 'free') overview.zoom(e.deltaY);
   }, { passive: false });
 
-  // ---------------- 键盘 ----------------
+  // ---------------- 键盘（捷径） ----------------
   window.addEventListener('keydown', (e) => {
-    if (e.code === 'Tab') {
-      e.preventDefault();
-      toast('建筑模式会在 M2 加入');
-      return;
-    }
+    if (!active) return;
     keys.add(e.code);
-
     if (MOVE_KEYS[e.code] || e.code === 'Escape') {
       if (phase === 'focused') exitFocus();
       return;
     }
-    if (e.repeat) return;
-    if (e.code === 'KeyO') toggleView();
-    if (e.code === 'KeyG') grid.visible = !grid.visible;
+    if (e.code === 'KeyO' && !e.repeat) setView(view === 'overview' ? 'walk' : 'overview');
   });
-
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   // 切出窗口时松开所有键，免得回来后一直往前走
   window.addEventListener('blur', () => keys.clear());
 
-  return { update };
+  return {
+    enter,
+    exit,
+    update,
+    setView,
+    frameAll,
+    zoomStep,
+    back: exitFocus,
+    prevArtwork: () => stepArtwork(-1),
+    nextArtwork: () => stepArtwork(1),
+  };
 }
 
 // 所有地面和墙的范围，用来让俯瞰一开始就看到整个展厅
-function computeBounds(data) {
+export function computeBounds(data) {
   const b = { minX: Infinity, maxX: -Infinity, minZ: Infinity, maxZ: -Infinity };
   const add = (x, z) => {
     b.minX = Math.min(b.minX, x); b.maxX = Math.max(b.maxX, x);

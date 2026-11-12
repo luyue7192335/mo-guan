@@ -21,8 +21,12 @@ export class OverviewControls {
   frame(bounds) {
     this.target.x = (bounds.minX + bounds.maxX) / 2;
     this.target.z = (bounds.minZ + bounds.maxZ) / 2;
-    const size = Math.max(bounds.maxX - bounds.minX, bounds.maxZ - bounds.minZ);
-    this.distance = THREE.MathUtils.clamp(size * 1.25, CONFIG.overviewMinDistance, CONFIG.overviewMaxDistance);
+    // 窗口窄的时候（比如竖屏），左右方向更容易装不下，要退得更远
+    const aspect = Math.min(window.innerWidth / window.innerHeight, 1.6);
+    const width = bounds.maxX - bounds.minX;
+    const depth = bounds.maxZ - bounds.minZ;
+    const size = Math.max(width, depth, (width / aspect) * 1.1);
+    this.distance = THREE.MathUtils.clamp(size * 1.35, CONFIG.overviewMinDistance, CONFIG.overviewMaxDistance);
   }
 
   rotate(dx, dy) {
@@ -40,6 +44,28 @@ export class OverviewControls {
       CONFIG.overviewMinDistance,
       CONFIG.overviewMaxDistance,
     );
+  }
+
+  // 用鼠标拖动平移：dx、dy 是鼠标移动了多少像素，metersPerPixel 是一个像素等于地上多少米
+  // 效果是"抓住地面拖着走"：鼠标往右拖，展厅往右动
+  pan(dx, dy, metersPerPixel) {
+    const rx = Math.cos(this.yaw);
+    const rz = -Math.sin(this.yaw);
+    const fx = -Math.sin(this.yaw);
+    const fz = -Math.cos(this.yaw);
+    // 斜着看时，屏幕上下方向对应地面上更长的距离
+    const depthScale = 1 / Math.max(Math.sin(this.pitch), 0.3);
+    this.target.x += -rx * dx * metersPerPixel + fx * dy * metersPerPixel * depthScale;
+    this.target.z += -rz * dx * metersPerPixel + fz * dy * metersPerPixel * depthScale;
+  }
+
+  // 复制另一个俯瞰相机的参数（建筑 ↔ 展览切换时，视角接得上）
+  copyFrom(other) {
+    this.target.x = other.target.x;
+    this.target.z = other.target.z;
+    this.yaw = other.yaw;
+    this.pitch = other.pitch;
+    this.distance = other.distance;
   }
 
   // move：{ forward, right } 各为 -1 / 0 / 1

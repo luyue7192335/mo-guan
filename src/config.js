@@ -4,6 +4,8 @@
 // ============================================================
 
 export const CONFIG = {
+  startMode: 'build',       // 打开网页时进入哪个模式：'build' 建筑 / 'exhibit' 展览
+
   // —— 建筑默认值 ——
   wallHeight: 3.2,          // 新墙默认高度（米）
   wallThickness: 0.06,       // 新墙默认厚度（米）
@@ -32,16 +34,17 @@ export const CONFIG = {
 
   // —— 聚焦作品 ——
   focusDuration: 0.8,       // 飞到作品前的动画时长（秒）
-  focusMargin: 1.6,         // 画在画面里留多少边：1 = 刚好塞满，越大留白越多
+  focusMargin: 1.25,        // 画在画面里留多少边：1 = 刚好塞满，越大留白越多
   focusMinDistance: 1.0,    // 离画最近多少米
 
   // —— 颜色 ——
-  background: '#141414',    // 天：虚无的黑
+  background: '#141414',    // 展览模式的天：虚无的黑
+  buildBackground: '#1d1d21', // 建筑模式的背景：深灰，网格才看得清
   wallColor: '#ecebe7',     // 墙：柔和的白
   baseboardColor: '#2a2a2a',// 踢脚线
   floorColor: '#8f8d89',    // 地面：浅灰（磨石/自流平那种）
-  gridColor: '#2a2a2a',     // 网格细线（1m）
-  gridMajorColor: '#3a3a3a',// 网格粗线（5m）
+  gridColor: '#36363d',     // 网格细线（1m）
+  gridMajorColor: '#55555f',// 网格粗线（5m）
 
   // —— 地面反光（磨砂）——
   floorRoughness: 0.65,     // 地面本身的粗糙度：0 = 镜面，1 = 完全哑光
@@ -50,6 +53,9 @@ export const CONFIG = {
   floorReflectionQuality: 0.4, // 倒影的清晰度（相对屏幕分辨率）：调低更省电脑
 
   // —— 灯光 ——
+  buildLightIntensity: 2.4, // 建筑模式的均匀亮光（只为画图看得清，和展览灯光无关）
+
+  // 以下是展览模式的画廊灯光
   // 思路：墙和画亮，地面暗。地面主要靠墙和画的"倒影"发亮
   ambientIntensity: 0.05,   // 整体的微弱环境光：越大地面越亮、越"平"
   wallWashIntensity: 0.2,   // 洗墙光：从四周几乎水平照向墙面，所以只照亮墙、不怎么照地面

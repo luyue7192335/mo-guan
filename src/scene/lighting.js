@@ -1,8 +1,9 @@
 // ============================================================
 //  lighting.js —— 灯光、背景、网格
 //
-//  目标（参考深色顶棚的画廊）：墙和画亮，地面暗，四周是虚无的黑。
-//  三种光：
+//  展览模式的目标（参考深色顶棚的画廊）：墙和画亮，地面暗，四周是虚无的黑。
+//  建筑模式另有一套均匀的亮光，只为画图看得清。
+//  展览模式三种光：
 //  1. 环境光：很弱，只是让暗处不至于死黑
 //  2. 洗墙光：8 盏几乎水平的平行光，从八个方向照过来。
 //     光是"横着"来的，竖直的墙被照得很亮，水平的地面几乎照不到——
@@ -15,23 +16,46 @@ import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { artworkPose } from './wallMath.js';
 
-export function setupLighting(scene) {
-  scene.background = new THREE.Color(CONFIG.background);
-  // 远处自然暗下去：雾的颜色和背景一样，越远越融进黑里
-  scene.fog = new THREE.Fog(CONFIG.background, 18, 55);
-
-  // 1. 环境光：上方偏暖白，下方几乎为黑
-  scene.add(new THREE.HemisphereLight('#ffffff66', '#000000', CONFIG.ambientIntensity));
-
+// 建立两套灯：展览用的"画廊灯光"，建筑用的"均匀亮光"（画图时什么都看得清）。
+// 返回 setMode(mode)，切换模式时调用，换灯、换背景、开关雾
+export function createLighting(scene) {
+  // —— 展览：画廊灯光 ——
+  const exhibit = new THREE.Group();
+  // 1. 环境光：上方白，下方黑
+  exhibit.add(new THREE.HemisphereLight('#ffffff', '#000000', CONFIG.ambientIntensity));
   // 2. 洗墙光
   const count = 8;
   for (let i = 0; i < count; i++) {
     const angle = (i / count) * Math.PI * 2;
-    const light = new THREE.DirectionalLight('#fff8ee62', CONFIG.wallWashIntensity);
+    const light = new THREE.DirectionalLight('#ffffff', CONFIG.wallWashIntensity);
     // 平行光只看"从哪个方向来"：位置在 (cos, tilt, sin) 方向，照向原点
     light.position.set(Math.cos(angle), CONFIG.wallWashTilt, Math.sin(angle));
-    scene.add(light);
+    exhibit.add(light);
   }
+
+  // —— 建筑：均匀亮光 ——
+  const build = new THREE.Group();
+  build.add(new THREE.HemisphereLight('#ffffff', '#55555a', CONFIG.buildLightIntensity));
+  const sun = new THREE.DirectionalLight('#ffffff', CONFIG.buildLightIntensity * 0.7);
+  sun.position.set(4, 10, 6);
+  const fill = new THREE.DirectionalLight('#ffffff', CONFIG.buildLightIntensity * 0.35);
+  fill.position.set(-5, 8, -7);
+  build.add(sun, fill);
+
+  scene.add(exhibit, build);
+
+  // 远处自然暗下去：雾的颜色和背景一样，越远越融进黑里（只在展览模式）
+  const fog = new THREE.Fog(CONFIG.background, 18, 55);
+
+  function setMode(mode) {
+    const isExhibit = mode === 'exhibit';
+    exhibit.visible = isExhibit;
+    build.visible = !isExhibit;
+    scene.background = new THREE.Color(isExhibit ? CONFIG.background : CONFIG.buildBackground);
+    scene.fog = isExhibit ? fog : null;
+  }
+
+  return { setMode };
 }
 
 // 3. 一幅画的射灯：装在墙顶高度、离墙一段距离的地方，对准画的中心
@@ -58,17 +82,23 @@ export function createArtSpotlight(artwork, wall) {
   spot.position.copy(lampPos);
   spot.target.position.copy(center);
   group.add(spot, spot.target);
+  group.userData.exhibitOnly = true; // 只在展览模式亮
   return group;
 }
 
-// 地上的网格：1m 细线，每 5m 一条粗线。放在地面下方一点点，
-// 所以展厅地面会把它盖住，只在展厅外的"黑暗"里看得见
+// 地上的网格：1m 细线，每 5m 一条粗线。
+// 返回 setMode(mode)：
+//   建筑模式 —— 网格浮在地面上方一点点，画图时在地面上也看得见
+//   展览模式 —— 沉到地面下方，展厅地面把它盖住，只在展厅外的"黑暗"里看得见
 export function createGrid(size = 100) {
   const group = new THREE.Group();
   const minor = new THREE.GridHelper(size, size, CONFIG.gridColor, CONFIG.gridColor);
   const major = new THREE.GridHelper(size, size / 5, CONFIG.gridMajorColor, CONFIG.gridMajorColor);
-  minor.position.y = -0.02;
-  major.position.y = -0.015;
+  major.position.y = 0.002; // 粗线比细线高一点点，交叉处粗线在上
   group.add(minor, major);
+
+  group.setMode = (mode) => {
+    group.position.y = mode === 'build' ? 0.01 : -0.02;
+  };
   return group;
 }

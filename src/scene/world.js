@@ -17,13 +17,17 @@ import { createArtSpotlight } from './lighting.js';
 // 生成整个世界。返回：
 //   root      —— 放进场景的总组
 //   artworks  —— 可以被点中的作品物体（射线检测用）
+//   setMode   —— 建筑/展览切换时调用
 export function buildWorld(data) {
   const root = new THREE.Group();
   root.name = 'world';
 
   for (const floor of data.floors) root.add(createFloor(floor));
   const reflection = createFloorReflection(data.floors);
-  if (reflection) root.add(reflection);
+  if (reflection) {
+    reflection.userData.exhibitOnly = true; // 倒影只在展览模式有
+    root.add(reflection);
+  }
 
   for (const wall of data.walls) root.add(createWall(wall));
 
@@ -37,7 +41,14 @@ export function buildWorld(data) {
     if (CONFIG.artSpotlights) root.add(createArtSpotlight(artwork, wall));
   }
 
-  return { root, artworks };
+  // 切换模式：倒影、射灯这些"展览专用"的东西，建筑模式里关掉
+  function setMode(mode) {
+    for (const obj of root.children) {
+      if (obj.userData.exhibitOnly) obj.visible = mode === 'exhibit';
+    }
+  }
+
+  return { root, artworks, setMode };
 }
 
 // —— 地面：一块平板，左上角在 (x, z) ——
