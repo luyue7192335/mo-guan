@@ -1,0 +1,8 @@
+# 系统/编辑器自动生成的文件
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+
+# 导出的展厅文件可能有几十 MB，不放进版本管理
+*.gallery.json

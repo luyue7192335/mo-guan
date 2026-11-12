@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>数字美术馆</title>
+  <link rel="stylesheet" href="style.css">
+
+  <!-- Three.js 从 CDN 加载，固定版本 0.160.0；代码里写 import 'three' 就会到这里找。
+       three/addons/ 是 Three.js 自带的扩展（比如做倒影的 Reflector） -->
+  <script type="importmap">
+    {
+      "imports": {
+        "three": "https://unpkg.com/three@0.160.0/build/three.module.js",
+        "three/addons/": "https://unpkg.com/three@0.160.0/examples/jsm/"
+      }
+    }
+  </script>
+</head>
+<body>
+  <!-- 3D 画面画在这里 -->
+  <div id="stage"></div>
+
+  <!-- 左上角：当前模式 -->
+  <div id="topbar" class="panel">
+    <span class="title" id="gallery-name">数字美术馆</span>
+    <span class="divider"></span>
+    <span id="mode-label">展览 · 俯瞰</span>
+  </div>
+
+  <!-- 左下角：操作提示（内容由 viewer.js 根据当前视角填写） -->
+  <div id="hint" class="panel"></div>
+
+  <!-- 底部中间：作品信息卡 -->
+  <div id="info-card" class="panel hidden">
+    <div class="info-title" id="info-title"></div>
+    <div class="info-note" id="info-note"></div>
+    <div class="info-back">按任意移动键或 Esc 返回</div>
+  </div>
+
+  <!-- 屏幕中间偶尔弹出的小提示 -->
+  <div id="toast" class="panel hidden"></div>
+
+  <script type="module" src="src/main.js"></script>
+</body>
+</html>

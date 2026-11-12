@@ -1,0 +1,94 @@
+/* 界面样式：深色半透明面板，和黑色背景融为一体，不抢作品的风头 */
+
+:root {
+  --panel-bg: rgba(20, 20, 20, 0.72);
+  --panel-border: rgba(255, 255, 255, 0.08);
+  --text: #e8e6e1;
+  --text-dim: #9a978f;
+  --font: -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+}
+
+* { box-sizing: border-box; }
+
+html, body {
+  margin: 0;
+  height: 100%;
+  overflow: hidden;
+  background: #141414;
+  color: var(--text);
+  font-family: var(--font);
+  font-size: 13px;
+}
+
+#stage { position: fixed; inset: 0; }
+#stage canvas { display: block; }
+
+.panel {
+  position: fixed;
+  background: var(--panel-bg);
+  border: 1px solid var(--panel-border);
+  border-radius: 6px;
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+  user-select: none;
+}
+
+.hidden { opacity: 0; pointer-events: none; transform: translate(-50%, 8px) !important; }
+
+#topbar {
+  top: 16px;
+  left: 16px;
+  padding: 8px 14px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+#topbar .title { font-weight: 600; letter-spacing: 0.05em; }
+#topbar .divider { width: 1px; height: 12px; background: var(--panel-border); }
+#mode-label { color: var(--text-dim); }
+
+#hint {
+  left: 16px;
+  bottom: 16px;
+  padding: 10px 14px;
+  line-height: 1.8;
+  color: var(--text-dim);
+  transition: opacity 0.3s;
+}
+#hint kbd {
+  display: inline-block;
+  min-width: 20px;
+  padding: 0 5px;
+  margin-right: 4px;
+  border: 1px solid var(--panel-border);
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.05);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 11px;
+  text-align: center;
+  line-height: 18px;
+}
+
+#info-card {
+  left: 50%;
+  bottom: 28px;
+  transform: translate(-50%, 0);
+  min-width: 240px;
+  max-width: min(520px, calc(100vw - 32px));
+  padding: 14px 20px;
+  text-align: center;
+  transition: opacity 0.3s, transform 0.3s;
+}
+.info-title { font-size: 16px; font-weight: 600; letter-spacing: 0.04em; }
+.info-note { margin-top: 6px; color: var(--text-dim); white-space: pre-wrap; }
+.info-note:empty { display: none; }
+.info-back { margin-top: 10px; font-size: 11px; color: #6d6a64; }
+
+#toast {
+  left: 50%;
+  top: 20%;
+  transform: translate(-50%, 0);
+  padding: 10px 18px;
+  transition: opacity 0.25s, transform 0.25s;
+}
