@@ -51,6 +51,15 @@ export function buildWorld(data) {
   return { root, artworks, setMode };
 }
 
+// 拆掉一个旧世界：把它占用的显卡内存还回去（图纸变了、要重建之前调用）。
+// 材质是多个世界共用的（见 materials.js 的缓存），所以不拆材质，只拆形状和倒影
+export function disposeWorld(world) {
+  world.root.traverse((obj) => {
+    if (obj.isReflector) obj.dispose();
+    else if (obj.geometry) obj.geometry.dispose();
+  });
+}
+
 // —— 地面：一块平板，左上角在 (x, z) ——
 function createFloor(floor) {
   const geometry = new THREE.PlaneGeometry(floor.width, floor.depth);

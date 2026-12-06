@@ -216,13 +216,16 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
 }
 .rail-title span { display: block; font-family: var(--font-cjk); font-size: 10px; letter-spacing: 0.1em; color: var(--dim); font-weight: 400; }
 
+/* 工具栏里第二个小标题（FILE 图纸），和上面的工具隔开 */
+.rail-title-sub { border-top: 1px solid var(--line-strong); }
+
 .tool {
   position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 12px 4px 10px;
+  gap: 3px;
+  padding: 10px 4px 8px;
   background: transparent;
   border: 0;
   border-bottom: 1px solid var(--line);
@@ -231,7 +234,7 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   transition: color 0.2s, background 0.2s;
 }
 .tool:last-child { border-bottom: 0; }
-.tool svg { width: 26px; height: 26px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
+.tool svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linejoin: round; }
 .tool svg .thin { stroke-width: 1; opacity: 0.7; }
 .tool span { font-size: 12px; }
 .tool kbd, .tool em {
@@ -256,6 +259,78 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   box-shadow: 0 0 12px var(--signal-glow);
 }
 .tool[aria-pressed="true"] svg { stroke: var(--signal); }
+
+/* ===================== 工具选项条（顶栏正下方） ===================== */
+.tool-options {
+  position: fixed;
+  top: calc(var(--topbar-h) + var(--gap));
+  left: 50%;
+  transform: translateX(-50%);
+  max-width: calc(100vw - 2 * var(--rail-w) - 4 * var(--gap));
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--signal);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  z-index: 6;
+  animation: wipe-in 0.35s cubic-bezier(.22, .8, .2, 1);
+}
+.opt-group {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 14px 8px 12px;
+}
+.opt-title {
+  display: flex;
+  flex-direction: column;
+  font-weight: 600;
+  font-size: 14px;
+  line-height: 1.15;
+  padding-right: 12px;
+  border-right: 1px solid var(--line);
+}
+.opt-title small {
+  font-family: var(--font-label);
+  font-size: 9px;
+  letter-spacing: 0.18em;
+  color: var(--dim);
+}
+.opt-note { color: var(--muted); font-size: 12px; white-space: nowrap; }
+.opt-btn {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--line-strong);
+  cursor: pointer;
+  white-space: nowrap;
+  transition: border-color 0.2s, background 0.2s;
+}
+.opt-btn small { color: var(--dim); font-size: 11px; }
+.opt-btn:hover { border-color: var(--signal); }
+.opt-btn[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #fff; }
+.opt-btn[aria-pressed="true"] small { color: rgba(255, 255, 255, 0.75); }
+
+/* ===================== 尺寸标注（跟着鼠标） ===================== */
+.measure {
+  position: fixed;
+  left: 0; top: 0;
+  padding: 3px 8px;
+  background: var(--signal);
+  color: #fff;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 7;
+  box-shadow: 0 0 14px var(--signal-glow);
+}
+/* 太小、不会被创建时：变成灰底红字 */
+.measure.warn { background: var(--ink); color: #ff6b6b; box-shadow: none; border: 1px solid #ff6b6b; }
 
 /* ===================== 右下角：相机控制 ===================== */
 .dock {
@@ -471,9 +546,14 @@ html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) +
     top: auto;
     bottom: calc(var(--status-h) + var(--gap));
     width: auto;
+    max-width: calc(100vw - 2 * var(--gap));
     flex-direction: row;
+    overflow-x: auto;
   }
+  .tool { flex: none; }
   .rail-title { display: none; }
+  .tool-options { top: auto; bottom: calc(var(--status-h) + var(--gap) + 76px); max-width: calc(100vw - 2 * var(--gap)); }
+  .opt-note { display: none; }
   .tool { border-bottom: 0; border-right: 1px solid var(--line); padding: 8px 10px; }
   .tool:last-child { border-right: 0; }
 

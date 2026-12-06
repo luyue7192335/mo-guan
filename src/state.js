@@ -1,11 +1,12 @@
 // ============================================================
 //  state.js —— 数据（"图纸"）
 //  整个美术馆就是一份普通 JSON。3D 画面永远根据它画出来。
-//  M0–M1：先用写死的示例展厅；M4 再加自动保存、撤销/重做。
+//  打开时是示例展厅；M2b 起可以新建空白展厅、添加地面和墙。
+//  M4 再加自动保存、撤销/重做。
 // ============================================================
 
 import { CONFIG } from './config.js';
-import { syncIds } from './ids.js';
+import { newId, syncIds } from './ids.js';
 
 // 一面墙的简写：起点、终点
 function wall(id, start, end) {
@@ -71,14 +72,67 @@ function createDemoGallery() {
   };
 }
 
+// 空白展厅：什么都没有，从零开始画
+function createBlankGallery() {
+  return { version: 1, name: '未命名展厅', floors: [], walls: [], artworks: [] };
+}
+
 export const state = {
   data: null,
 };
 
+// ---------------- "图纸变了"的通知 ----------------
+// 谁关心图纸变化，就用 onChange 登记一个函数；每次改完图纸，这些函数都会被调用。
+// main.js 登记了"重建 3D 画面 + 更新统计数字"。
+// 规则：所有改图纸的操作都要经过下面这些函数，最后调用 emitChange()，不要在别处直接改 state.data。
+const listeners = new Set();
+
+export function onChange(fn) {
+  listeners.add(fn);
+}
+
+function emitChange() {
+  for (const fn of listeners) fn(state.data);
+}
+
+// ---------------- 读入整份图纸 ----------------
 export function loadInitialData() {
   state.data = createDemoGallery();
   syncIds(state.data);
   return state.data;
+}
+
+function replaceData(data) {
+  state.data = data;
+  syncIds(data);
+  emitChange();
+}
+
+export const loadDemoGallery = () => replaceData(createDemoGallery());
+export const loadBlankGallery = () => replaceData(createBlankGallery());
+
+// ---------------- 添加东西 ----------------
+// 地面：rect = { x, z, width, depth }（左上角 + 长宽，米）
+export function addFloor(rect) {
+  const floor = {
+    id: newId('f'),
+    x: rect.x, z: rect.z,
+    width: rect.width, depth: rect.depth,
+    color: CONFIG.floorColor,
+    textureId: null,
+    textureScale: 1,
+  };
+  state.data.floors.push(floor);
+  emitChange();
+  return floor;
+}
+
+// 墙：start、end = [x, z]
+export function addWall(start, end) {
+  const w = wall(newId('w'), [start[0], start[1]], [end[0], end[1]]);
+  state.data.walls.push(w);
+  emitChange();
+  return w;
 }
 
 // 按编号找墙

@@ -6,9 +6,11 @@
 
 import * as THREE from 'three';
 import { CONFIG } from './config.js';
-import { state, loadInitialData } from './state.js';
+import {
+  state, loadInitialData, onChange, loadBlankGallery, loadDemoGallery,
+} from './state.js';
 import { createLighting, createGrid } from './scene/lighting.js';
-import { buildWorld } from './scene/world.js';
+import { buildWorld, disposeWorld } from './scene/world.js';
 import { createViewer, computeBounds } from './viewer/viewer.js';
 import { createEditor } from './editor/editor.js';
 import { createShell } from './ui/shell.js';
@@ -40,8 +42,20 @@ orthoCamera.layers.enable(1);
 
 // ---------------- 按图纸施工 ----------------
 loadInitialData();
-const world = buildWorld(state.data);
+let world = buildWorld(state.data);
 scene.add(world.root);
+
+// 图纸一变（加了一面墙、新建了展厅……），就拆掉旧画面、按新图纸重建。
+// 这就是"数据是图纸，3D 按图施工"：从来不直接去改 3D 物体
+onChange((data) => {
+  scene.remove(world.root);
+  disposeWorld(world);
+  world = buildWorld(data);
+  world.setMode(mode);
+  scene.add(world.root);
+  shell.setStats(data);
+  shell.setGalleryName(data.name);
+});
 
 // ---------------- 界面 + 两个模式 ----------------
 let mode = null;
@@ -58,6 +72,8 @@ shell.setStats(state.data);
 
 const editor = createEditor({
   canvas,
+  scene,
+  getData: () => state.data,
   perspCamera,
   orthoCamera,
   shell,
@@ -102,8 +118,21 @@ function handleAction(name) {
     case 'back': viewer.back(); break;
     case 'prev-work': viewer.prevArtwork(); break;
     case 'next-work': viewer.nextArtwork(); break;
+    case 'ortho': editor.toggleOrtho(); break;
+    case 'end-wall': editor.finishWall(); break;
+    case 'new-gallery': replaceGallery(loadBlankGallery, '新建一个空白展厅？'); break;
+    case 'load-demo': replaceGallery(loadDemoGallery, '换回示例展厅？'); break;
     default: break;
   }
+}
+
+// 新建 / 示例：会丢掉当前画的东西（M4 之前还没有保存），所以先问一句
+function replaceGallery(load, question) {
+  const hasContent = state.data.floors.length || state.data.walls.length;
+  if (hasContent && !window.confirm(`${question}\n当前画的东西会被清掉（还没有保存功能）。`)) return;
+  editor.resetTools();
+  load();
+  editor.frameAll();
 }
 
 function toggleGrid() {

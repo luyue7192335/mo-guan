@@ -67,6 +67,33 @@ export function createShell(handlers) {
     setView: (view) => setPressed('data-view', view),
     setCam: (cam) => setPressed('data-cam', cam),
 
+    // 工具选项条：显示这个工具的那一组；null 或没有选项的工具 → 整条藏起来
+    setToolOptions(tool) {
+      let any = false;
+      for (const group of $$('[data-options-for]')) {
+        const show = group.dataset.optionsFor === tool;
+        group.hidden = !show;
+        any ||= show;
+      }
+      $('#tool-options').hidden = !any;
+    },
+
+    setOrtho(on) {
+      $('[data-action="ortho"]').setAttribute('aria-pressed', String(on));
+    },
+
+    // 尺寸标注：x、y 是屏幕像素位置；warn = 红色（比如太小，不会被创建）
+    showMeasure(text, x, y, warn = false) {
+      const el = $('#measure');
+      el.textContent = text;
+      el.style.transform = `translate(${Math.round(x)}px, ${Math.round(y)}px) translate(-50%, -150%)`;
+      el.classList.toggle('warn', warn);
+      el.hidden = false;
+    },
+    hideMeasure() {
+      $('#measure').hidden = true;
+    },
+
     setGrid(on) {
       $('[data-action="grid"]').setAttribute('aria-pressed', String(on));
     },
@@ -153,18 +180,21 @@ export function createShell(handlers) {
       };
     },
 
-    toast(message) {
-      const el = $('#toast');
-      el.textContent = message;
-      el.hidden = false;
-      // 重新播放出现动画
-      el.style.animation = 'none';
-      void el.offsetWidth;
-      el.style.animation = '';
-      clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
-    },
+    toast,
   };
+
+  // 屏幕上方的小提示，2 秒后自动消失（写成独立函数，方便直接传给别人用）
+  function toast(message) {
+    const el = $('#toast');
+    el.textContent = message;
+    el.hidden = false;
+    // 重新播放出现动画
+    el.style.animation = 'none';
+    void el.offsetWidth;
+    el.style.animation = '';
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+  }
 }
 
 function hideDossier() {
