@@ -13,7 +13,7 @@ import { createLighting, createGrid } from './scene/lighting.js';
 import { buildWorld, disposeWorld } from './scene/world.js';
 import { createViewer, computeBounds } from './viewer/viewer.js';
 import { createEditor } from './editor/editor.js';
-import { createShell } from './ui/shell.js';
+import { createShell, isTyping } from './ui/shell.js';
 
 // ---------------- 画布与渲染器 ----------------
 const stage = document.getElementById('stage');
@@ -45,14 +45,21 @@ loadInitialData();
 let world = buildWorld(state.data);
 scene.add(world.root);
 
-// 图纸一变（加了一面墙、新建了展厅……），就拆掉旧画面、按新图纸重建。
-// 这就是"数据是图纸，3D 按图施工"：从来不直接去改 3D 物体
-onChange((data) => {
+// 拆掉旧画面、按当前图纸重建。展览模式才造倒影和射灯
+function rebuildWorld() {
   scene.remove(world.root);
   disposeWorld(world);
-  world = buildWorld(data);
-  world.setMode(mode);
+  world = buildWorld(state.data, { exhibit: mode === 'exhibit' });
   scene.add(world.root);
+  worldDirty = false;
+}
+
+// 图纸一变（加了一面墙、拖动了地面……），就按新图纸重建。
+// 这就是"数据是图纸，3D 按图施工"：从来不直接去改 3D 物体。
+// 拖动时图纸一秒变几十次，所以这里只做个记号，真正的重建放到下一帧画之前，一帧最多重建一次
+let worldDirty = false;
+onChange((data) => {
+  worldDirty = true;
   shell.setStats(data);
   shell.setGalleryName(data.name);
 });
@@ -74,6 +81,7 @@ const editor = createEditor({
   canvas,
   scene,
   getData: () => state.data,
+  getWorld: () => world,
   perspCamera,
   orthoCamera,
   shell,
@@ -95,7 +103,7 @@ function setMode(next) {
   mode = next;
   shell.setMode(mode);
   lighting.setMode(mode);
-  world.setMode(mode);
+  rebuildWorld(); // 展览模式要加上倒影和射灯，建筑模式要去掉
   grid.setMode(mode);
 
   if (mode === 'exhibit') {
@@ -142,6 +150,7 @@ function toggleGrid() {
 
 // 全局捷径：Tab 切换模式、G 网格（两个模式都能用）
 window.addEventListener('keydown', (e) => {
+  if (isTyping(e)) return;
   if (e.code === 'Tab') {
     e.preventDefault();
     setMode(mode === 'build' ? 'exhibit' : 'build');
@@ -161,6 +170,7 @@ const clock = new THREE.Clock();
 const lookDir = new THREE.Vector3();
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), 0.1); // 卡顿时别一下子"瞬移"
+  if (worldDirty) rebuildWorld();
   let camera = perspCamera;
   if (mode === 'build') {
     editor.update(dt);

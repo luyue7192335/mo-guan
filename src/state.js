@@ -79,6 +79,7 @@ function createBlankGallery() {
 
 export const state = {
   data: null,
+  revision: 0, // 图纸每改一次就 +1；别的模块用它判断"图纸变过没有"
 };
 
 // ---------------- "图纸变了"的通知 ----------------
@@ -92,6 +93,7 @@ export function onChange(fn) {
 }
 
 function emitChange() {
+  state.revision += 1;
   for (const fn of listeners) fn(state.data);
 }
 
@@ -135,7 +137,56 @@ export function addWall(start, end) {
   return w;
 }
 
-// 按编号找墙
+// ---------------- 修改东西 ----------------
+// patch：要改的字段，比如 { height: 4 } 或 { start: [1, 2], end: [5, 2] }
+export function updateWall(id, patch) {
+  const w = findWall(state.data, id);
+  if (!w) return;
+  Object.assign(w, patch);
+  keepArtworksOnWall(w);
+  emitChange();
+}
+
+// 墙变短了：挂在上面的画往回挪，保证整幅画还在墙上（不会一半悬空）
+function keepArtworksOnWall(w) {
+  const length = Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]);
+  for (const a of state.data.artworks) {
+    if (a.wallId !== w.id) continue;
+    const half = a.width / 2;
+    a.u = half * 2 > length ? length / 2 : Math.min(Math.max(a.u, half), length - half);
+  }
+}
+
+export function updateFloor(id, patch) {
+  const f = findFloor(state.data, id);
+  if (!f) return;
+  Object.assign(f, patch);
+  emitChange();
+}
+
+// ---------------- 删除东西 ----------------
+// 删墙时，挂在这面墙上的作品也一起删掉（画不能悬在半空）
+export function deleteWall(id) {
+  state.data.walls = state.data.walls.filter((w) => w.id !== id);
+  state.data.artworks = state.data.artworks.filter((a) => a.wallId !== id);
+  emitChange();
+}
+
+export function deleteFloor(id) {
+  state.data.floors = state.data.floors.filter((f) => f.id !== id);
+  emitChange();
+}
+
+// ---------------- 查找 ----------------
 export function findWall(data, wallId) {
   return data.walls.find((w) => w.id === wallId) || null;
+}
+
+export function findFloor(data, floorId) {
+  return data.floors.find((f) => f.id === floorId) || null;
+}
+
+// 这面墙上挂着几幅作品（删墙前提醒用）
+export function countArtworksOnWall(data, wallId) {
+  return data.artworks.filter((a) => a.wallId === wallId).length;
 }

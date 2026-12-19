@@ -332,6 +332,96 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
 /* 太小、不会被创建时：变成灰底红字 */
 .measure.warn { background: var(--ink); color: #ff6b6b; box-shadow: none; border: 1px solid #ff6b6b; }
 
+/* ===================== 属性面板（右侧） ===================== */
+.props {
+  position: fixed;
+  right: var(--gap);
+  top: calc(var(--topbar-h) + var(--gap));
+  width: 248px;
+  /* 下面要给右下角的相机面板留位置 */
+  max-height: calc(100vh - var(--topbar-h) - var(--status-h) - 2 * var(--gap) - 110px);
+  display: flex;
+  flex-direction: column;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-top: 3px solid var(--signal);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  clip-path: polygon(0 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%);
+  z-index: 6;
+  animation: wipe-in 0.35s cubic-bezier(.22, .8, .2, 1);
+}
+.props-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  padding: 12px 16px 8px;
+  border-bottom: 1px solid var(--line);
+}
+.props-head .kicker { color: var(--signal); }
+.props-head h2 { margin: 4px 0 0; font-size: 20px; font-weight: 600; }
+.props-close {
+  width: 28px; height: 28px;
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--muted);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.props-close:hover { color: var(--paper); border-color: var(--signal); }
+
+.props-body { padding: 4px 16px 12px; overflow-y: auto; }
+.props-group {
+  margin: 10px 0 5px;
+  font-family: var(--font-label);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  color: var(--dim);
+}
+.field {
+  display: grid;
+  grid-template-columns: 64px 1fr 16px;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 4px;
+}
+.field-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.field.half { grid-template-columns: 12px 1fr 10px; gap: 6px; }
+.field span { color: var(--muted); font-size: 12px; }
+.field em { font-style: normal; color: var(--dim); font-size: 11px; }
+.field input {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  color: var(--paper);
+  font-family: var(--font-mono);
+  font-size: 12px;
+}
+.field input:focus { outline: none; border-color: var(--signal); }
+.field input[type="color"] { padding: 2px; cursor: pointer; }
+
+.props-foot { padding: 8px 16px 12px; border-top: 1px solid var(--line); }
+/* 删除：危险操作用红色，和紫色"可操作"区分开 */
+.danger-btn {
+  width: 100%;
+  height: 34px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  background: transparent;
+  border: 1px solid rgba(255, 107, 107, 0.5);
+  color: #ff8a8a;
+  cursor: pointer;
+  transition: background 0.2s, border-color 0.2s;
+}
+.danger-btn:hover { background: rgba(255, 107, 107, 0.12); border-color: #ff6b6b; }
+.danger-btn kbd { font-family: var(--font-label); font-size: 10px; letter-spacing: 0.1em; color: rgba(255, 138, 138, 0.6); }
+
 /* ===================== 右下角：相机控制 ===================== */
 .dock {
   position: fixed;
@@ -554,6 +644,8 @@ html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) +
   .rail-title { display: none; }
   .tool-options { top: auto; bottom: calc(var(--status-h) + var(--gap) + 76px); max-width: calc(100vw - 2 * var(--gap)); }
   .opt-note { display: none; }
+  /* 属性面板：铺满宽度，放在相机面板下面 */
+  .props { left: var(--gap); right: var(--gap); width: auto; top: calc(var(--topbar-h) + var(--gap) + 100px); max-height: 45vh; }
   .tool { border-bottom: 0; border-right: 1px solid var(--line); padding: 8px 10px; }
   .tool:last-child { border-right: 0; }
 

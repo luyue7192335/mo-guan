@@ -1,0 +1,109 @@
+// ============================================================
+//  tools/selectTool.js —— 选择工具
+//  · 点物体：选中它（紫色高亮，右侧出现属性面板）
+//  · 按住物体拖：移动它。地面整块平移、墙整段平移，起点/左上角对齐 0.5m 网格
+//  · 点空白：取消选择；拖空白：平移视角（和以前一样）
+//  · Delete 键 / 面板里的删除按钮：删除（会先问一句）
+// ============================================================
+
+import { updateWall, updateFloor, findWall, findFloor } from '../../state.js';
+import { snapToGrid } from '../snapping.js';
+
+const DRAG_THRESHOLD = 4; // 像素：按下后移动超过这么多才算"拖"，否则算"点"
+
+export function createSelectTool(ctx) {
+  // 正在进行的手势：
+  //   { kind: 'move', target, startGround, original, startX, startY, moved }
+  //   { kind: 'pan' }
+  let gesture = null;
+
+  function onPointerDown(raw, e) {
+    const target = ctx.pick(e);
+    if (!target) {
+      ctx.select(null);
+      gesture = { kind: 'pan' };
+      ctx.setCursor('grabbing');
+      return;
+    }
+    ctx.select(target);
+    // 记下按下时的位置和物体原来的样子，拖动时都从这里算，不会越拖越偏
+    const data = ctx.getData();
+    const item = target.kind === 'wall' ? findWall(data, target.id) : findFloor(data, target.id);
+    gesture = {
+      kind: 'move',
+      target,
+      startGround: raw,
+      original: structuredClone(item),
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+  }
+
+  function onPointerMove(raw, e) {
+    if (!gesture) {
+      // 没按着：鼠标移到可选的东西上变成小手
+      ctx.setCursor(e && ctx.pick(e) ? 'pointer' : 'default');
+      return;
+    }
+    if (gesture.kind === 'pan') {
+      ctx.pan(e.movementX, e.movementY);
+      return;
+    }
+    // 移动物体
+    if (!gesture.moved) {
+      if (Math.hypot(e.clientX - gesture.startX, e.clientY - gesture.startY) < DRAG_THRESHOLD) return;
+      gesture.moved = true;
+      ctx.setCursor('move');
+    }
+    if (!raw || !gesture.startGround) return;
+    const dx = raw.x - gesture.startGround.x;
+    const dz = raw.z - gesture.startGround.z;
+    const o = gesture.original;
+
+    if (gesture.target.kind === 'floor') {
+      const x = snapToGrid(o.x + dx);
+      const z = snapToGrid(o.z + dz);
+      const current = findFloor(ctx.getData(), o.id);
+      if (current && (current.x !== x || current.z !== z)) updateFloor(o.id, { x, z });
+      ctx.showMeasure(`X ${x.toFixed(1)}  Z ${z.toFixed(1)}`, { x: x + o.width / 2, z: z + o.depth / 2 });
+    } else {
+      // 墙：起点对齐网格，终点跟着平移同样的距离（长度、方向都不变）
+      const sx = snapToGrid(o.start[0] + dx);
+      const sz = snapToGrid(o.start[1] + dz);
+      const ox = sx - o.start[0];
+      const oz = sz - o.start[1];
+      const current = findWall(ctx.getData(), o.id);
+      if (current && (current.start[0] !== sx || current.start[1] !== sz)) {
+        updateWall(o.id, { start: [sx, sz], end: [o.end[0] + ox, o.end[1] + oz] });
+      }
+      ctx.showMeasure(`移动 ${Math.hypot(ox, oz).toFixed(2)} m`, {
+        x: (sx + o.end[0] + ox) / 2,
+        z: (sz + o.end[1] + oz) / 2,
+      });
+    }
+  }
+
+  function onPointerUp() {
+    if (gesture?.kind === 'move' && gesture.moved) ctx.hideMeasure();
+    gesture = null;
+    ctx.setCursor('default');
+  }
+
+  return {
+    name: 'select',
+    hint: '<b>点</b> 选中墙或地面 · <b>拖选中的</b> 移动 · <b>拖空白</b> 平移 · <b>Delete</b> 删除',
+    onPointerDown,
+    onPointerMove,
+    onPointerUp,
+    cancel() {
+      gesture = null;
+      ctx.hideMeasure();
+      ctx.select(null);
+    },
+    deactivate() {
+      gesture = null;
+      ctx.hideMeasure();
+    },
+  };
+}

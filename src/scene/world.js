@@ -14,19 +14,20 @@ import {
 import { createFloorReflection } from './floorReflection.js';
 import { createArtSpotlight } from './lighting.js';
 
-// 生成整个世界。返回：
+// 生成整个世界。
+// options.exhibit：是不是展览模式。倒影和射灯只在展览模式造——
+//   建筑模式里画图时图纸改得很频繁，不必每次都造这些"费电"的东西
+// 返回：
 //   root      —— 放进场景的总组
 //   artworks  —— 可以被点中的作品物体（射线检测用）
-//   setMode   —— 建筑/展览切换时调用
-export function buildWorld(data) {
+export function buildWorld(data, { exhibit = false } = {}) {
   const root = new THREE.Group();
   root.name = 'world';
 
   for (const floor of data.floors) root.add(createFloor(floor));
-  const reflection = createFloorReflection(data.floors);
-  if (reflection) {
-    reflection.userData.exhibitOnly = true; // 倒影只在展览模式有
-    root.add(reflection);
+  if (exhibit) {
+    const reflection = createFloorReflection(data.floors);
+    if (reflection) root.add(reflection);
   }
 
   for (const wall of data.walls) root.add(createWall(wall));
@@ -38,17 +39,10 @@ export function buildWorld(data) {
     const obj = createArtwork(artwork, wall);
     root.add(obj);
     artworks.push(obj);
-    if (CONFIG.artSpotlights) root.add(createArtSpotlight(artwork, wall));
+    if (exhibit && CONFIG.artSpotlights) root.add(createArtSpotlight(artwork, wall));
   }
 
-  // 切换模式：倒影、射灯这些"展览专用"的东西，建筑模式里关掉
-  function setMode(mode) {
-    for (const obj of root.children) {
-      if (obj.userData.exhibitOnly) obj.visible = mode === 'exhibit';
-    }
-  }
-
-  return { root, artworks, setMode };
+  return { root, artworks };
 }
 
 // 拆掉一个旧世界：把它占用的显卡内存还回去（图纸变了、要重建之前调用）。

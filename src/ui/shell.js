@@ -209,6 +209,9 @@ function polar(a, r) {
   return [+(Math.sin(t) * r).toFixed(2), +(-Math.cos(t) * r).toFixed(2)];
 }
 
+// 正在输入框里打字时，键盘捷径都不应该生效（不然在属性面板里打字会触发快捷键）
+export const isTyping = (e) => !!e.target?.closest?.('input, textarea, select');
+
 // 坐标显示成 "X  3.50 m   Z 12.00 m"
 export function formatCoord(x, z) {
   const f = (v) => v.toFixed(2).padStart(6, ' ');

@@ -106,6 +106,22 @@
   <!-- 画图时跟着鼠标的尺寸标注 -->
   <div class="measure" id="measure" hidden></div>
 
+  <!-- ===================== 属性面板（建筑模式里选中东西后出现在右侧） =====================
+       输入框由 editor/panel.js 按"字段表"生成 -->
+  <aside class="props" id="props" aria-label="属性" hidden>
+    <header class="props-head">
+      <div>
+        <p class="kicker" id="props-kicker">WALL · w_1</p>
+        <h2 id="props-title">墙</h2>
+      </div>
+      <button type="button" class="props-close" id="props-close" aria-label="取消选择">×</button>
+    </header>
+    <div class="props-body" id="props-body"></div>
+    <footer class="props-foot">
+      <button type="button" class="danger-btn" id="props-delete">删除<kbd>Delete</kbd></button>
+    </footer>
+  </aside>
+
   <!-- ===================== 左侧工具栏：展览模式 ===================== -->
   <aside class="rail" data-for="exhibit" aria-label="视角">
     <p class="rail-title">VIEW<span>视角</span></p>

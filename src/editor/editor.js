@@ -2,26 +2,26 @@
 //  editor/editor.js —— 建筑模式总控
 //  · 相机：透视 / 平面图，旋转、平移、缩放
 //  · 工具：选择 / 地面 / 墙（作品在 M3）。左键交给当前工具，右键和中键管相机
-//  · 给工具提供"工具箱"(ctx)：当前图纸、预览层、尺寸标注、正交开关……
+//  · 选中：记住"现在选中了谁"，每帧画高亮，让右侧属性面板跟着变
+//  · 给工具提供"工具箱"(ctx)：当前图纸、预览层、尺寸标注、正交开关、选中……
 // ============================================================
 
 import * as THREE from 'three';
+import { state } from '../state.js';
 import { BuildCamera } from './buildCamera.js';
-import { groundPointAt } from './pointer.js';
+import { groundPointAt, pickBuildObject } from './pointer.js';
 import { createOverlay } from './overlay.js';
+import { createPanel } from './panel.js';
+import { createSelectTool } from './tools/selectTool.js';
 import { createFloorTool } from './tools/floorTool.js';
 import { createWallTool } from './tools/wallTool.js';
-import { formatCoord } from '../ui/shell.js';
+import { formatCoord, isTyping } from '../ui/shell.js';
 
 const TOOL_NAMES = { select: '选择', floor: '地面', wall: '墙', art: '作品' };
 const TOOL_KEYS = { KeyV: 'select', KeyF: 'floor', KeyW: 'wall' };
+const KIND_NAMES = { wall: '墙', floor: '地面' };
 
-const SELECT_HINT = {
-  persp: '<b>左键拖空白</b> 平移 · <b>右键拖</b> 旋转 · <b>中键拖</b> 平移 · <b>滚轮</b> 缩放',
-  plan: '<b>左键 / 右键 / 中键拖</b> 平移 · <b>滚轮</b> 缩放',
-};
-
-export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, getData, getBounds }) {
+export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, getData, getWorld, getBounds }) {
   const cam = new BuildCamera(perspCamera, orthoCamera);
   cam.frame(getBounds());
   cam.orbit.yaw = -0.45;
@@ -33,7 +33,15 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   let orthoLocked = false;   // 屏幕上"正交"按钮的状态
   let shiftHeld = false;     // 按住 Shift = 临时正交
   let lastRaw = null;        // 鼠标最近一次在地面上的原始位置
-  let drag = null;           // 相机拖动：{ kind: 'pan' | 'rotate', button, startX, startY, moved }
+  let drag = null;           // 相机拖动（右键/中键）：{ kind, button, startX, startY, moved }
+  let selection = null;      // 选中了谁：{ kind: 'wall' | 'floor', id } 或 null
+  let seenRevision = -1;     // 上次看到的图纸修改计数（图纸变了就刷新面板）
+
+  const panel = createPanel({
+    getData,
+    onDeselect: () => select(null),
+    toast: shell.toast,
+  });
 
   // ---------------- 给工具的"工具箱" ----------------
   const ctx = {
@@ -44,6 +52,17 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     ortho: () => orthoLocked || shiftHeld,
     lastRaw: () => lastRaw,
     refreshStatus: () => refreshStatus(),
+    pan: (dx, dy) => { cam.pan(dx, dy); cam.apply(); },
+    setCursor: (c) => { canvas.style.cursor = c; },
+    select: (sel) => select(sel),
+    // 鼠标点中了哪面墙 / 哪块地面
+    pick: (e) => pickBuildObject(e.clientX, e.clientY, {
+      camera: cam.camera,
+      canvas,
+      world: getWorld(),
+      data: getData(),
+      metersPerPixel: cam.metersPerPixel(),
+    }),
     // 尺寸标注：在 3D 里某一点（地面上）旁边显示一行字；warn = 红字（比如太小）
     showMeasure(text, point, warn = false) {
       const v = new THREE.Vector3(point.x, 0, point.z).project(cam.camera);
@@ -59,11 +78,19 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   };
 
   const tools = {
+    select: createSelectTool(ctx),
     floor: createFloorTool(ctx),
     wall: createWallTool(ctx),
   };
   let toolName = 'select';
-  const currentTool = () => tools[toolName] || null; // 选择工具（M2c）暂时没有单独模块
+  const currentTool = () => tools[toolName];
+
+  // ---------------- 选中 ----------------
+  function select(sel) {
+    selection = sel;
+    panel.show(sel);
+    refreshStatus();
+  }
 
   // ---------------- 进入 / 离开 ----------------
   // orbit：从展览模式带过来的俯瞰参数（视角接得上）；没有就保持上次的样子
@@ -78,13 +105,35 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   function deactivate() {
     active = false;
     drag = null;
-    currentTool()?.deactivate();
+    currentTool().deactivate();
+    select(null);
     overlay.hideAll();
     shell.setToolOptions(null);
+    shell.hideMeasure();
   }
 
+  // 每帧调用
   function update() {
     cam.apply();
+    const data = getData();
+    // 图纸变了：选中的东西可能已经被删掉了；面板上的数值要跟着更新
+    if (state.revision !== seenRevision) {
+      seenRevision = state.revision;
+      if (selection && !exists(selection, data)) select(null);
+      else panel.refresh();
+    }
+    overlay.update({
+      data,
+      revision: state.revision,
+      selection,
+      planView: cam.view === 'plan',
+      metersPerPixel: cam.metersPerPixel(),
+    });
+  }
+
+  function exists(sel, data) {
+    const list = sel.kind === 'wall' ? data.walls : data.floors;
+    return list.some((x) => x.id === sel.id);
   }
 
   // ---------------- 按钮调用 ----------------
@@ -97,7 +146,8 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
 
   function setTool(name) {
     if (!(name in TOOL_NAMES) || name === 'art') return; // 作品工具 M3 才开放
-    currentTool()?.deactivate();
+    currentTool().deactivate();
+    if (name !== 'select') select(null); // 换去画东西时，取消选择
     toolName = name;
     shell.setTool(name);
     shell.setToolOptions(name);
@@ -108,27 +158,16 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   function setOrtho(on) {
     orthoLocked = on;
     shell.setOrtho(orthoLocked);
-    currentTool()?.refresh?.();
-  }
-
-  function finishWall() {
-    tools.wall.finish();
-  }
-
-  function zoomStep(direction) {
-    cam.zoom(direction * 300); // 相当于滚轮滚了几格
-  }
-
-  function frameAll() {
-    cam.frame(getBounds());
+    currentTool().refresh?.();
   }
 
   function refreshStatus() {
     const tool = currentTool();
-    const drawing = tool?.drawing ? ' · 画墙中' : '';
+    const drawing = tool.drawing ? ' · 画墙中' : '';
+    const picked = selection ? ` · ${KIND_NAMES[selection.kind]} ${selection.id}` : '';
     shell.setStatus({
-      mode: `BUILD · ${TOOL_NAMES[toolName]}${drawing} · ${cam.view === 'plan' ? '平面图' : '透视'}`,
-      hint: tool ? tool.hint : SELECT_HINT[cam.view],
+      mode: `BUILD · ${TOOL_NAMES[toolName]}${drawing}${picked} · ${cam.view === 'plan' ? '平面图' : '透视'}`,
+      hint: tool.hint,
     });
   }
 
@@ -137,20 +176,16 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
 
   canvas.addEventListener('pointerdown', (e) => {
     if (!active) return;
-    const tool = currentTool();
-
-    // 左键：有工具就交给工具；选择工具下拖空白 = 平移（M2c 起点到物体上就是拖物体）
-    if (e.button === 0 && tool) {
+    // 左键：交给当前工具
+    if (e.button === 0) {
       canvas.setPointerCapture(e.pointerId);
-      tool.onPointerDown(ground(e));
+      currentTool().onPointerDown(ground(e), e);
       return;
     }
-
-    // 相机：右键（透视时旋转，平面图时平移）、中键平移、选择工具下左键平移
+    // 相机：右键（透视时旋转，平面图时平移）、中键平移
     let kind = null;
     if (e.button === 1) kind = 'pan';
     if (e.button === 2) kind = cam.view === 'plan' ? 'pan' : 'rotate';
-    if (e.button === 0 && !tool) kind = 'pan';
     if (!kind) return;
     e.preventDefault();
     drag = { kind, button: e.button, startX: e.clientX, startY: e.clientY, moved: false };
@@ -169,21 +204,20 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
       cam.apply();
     }
     lastRaw = ground(e);
-    currentTool()?.onPointerMove(lastRaw);
+    if (!drag) currentTool().onPointerMove(lastRaw, e);
     // 状态栏显示鼠标指着的地面坐标
     shell.setStatus({ coord: lastRaw ? formatCoord(lastRaw.x, lastRaw.z) : 'X —  Z —' });
   });
 
   canvas.addEventListener('pointerup', (e) => {
     if (!active) return;
-    const tool = currentTool();
-    if (e.button === 0 && tool) {
-      tool.onPointerUp(ground(e));
+    if (e.button === 0) {
+      currentTool().onPointerUp(ground(e), e);
       return;
     }
     if (!drag || e.button !== drag.button) return;
     // 右键"点一下"（没拖动）= 交给工具（比如结束画墙）
-    if (drag.button === 2 && !drag.moved) tool?.onRightClick?.();
+    if (drag.button === 2 && !drag.moved) currentTool().onRightClick?.();
     drag = null;
     canvas.style.cursor = toolName === 'select' ? 'default' : 'crosshair';
   });
@@ -191,7 +225,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   canvas.addEventListener('pointercancel', () => { drag = null; });
 
   canvas.addEventListener('dblclick', () => {
-    if (active) currentTool()?.onDoubleClick?.();
+    if (active) currentTool().onDoubleClick?.();
   });
 
   // 鼠标离开画布：藏起光标圆环
@@ -204,17 +238,20 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     e.preventDefault();
     cam.zoom(e.deltaY);
     // 缩放后标注要跟着挪位置
-    if (lastRaw) currentTool()?.onPointerMove(lastRaw);
+    if (lastRaw && toolName !== 'select') currentTool().onPointerMove(lastRaw, e);
   }, { passive: false });
 
   // ---------------- 键盘（捷径） ----------------
   window.addEventListener('keydown', (e) => {
-    if (!active || e.ctrlKey || e.metaKey || e.altKey) return;
+    if (!active || isTyping(e) || e.ctrlKey || e.metaKey || e.altKey) return;
     if (e.key === 'Shift' && !shiftHeld) {
       shiftHeld = true;
-      currentTool()?.refresh?.();
+      currentTool().refresh?.();
     } else if (e.code === 'Escape') {
-      currentTool()?.cancel();
+      currentTool().cancel();
+    } else if ((e.code === 'Delete' || e.code === 'Backspace') && selection) {
+      e.preventDefault();
+      panel.requestDelete();
     } else if (TOOL_KEYS[e.code] && !e.repeat) {
       setTool(TOOL_KEYS[e.code]);
     }
@@ -222,7 +259,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   window.addEventListener('keyup', (e) => {
     if (e.key === 'Shift') {
       shiftHeld = false;
-      if (active) currentTool()?.refresh?.();
+      if (active) currentTool().refresh?.();
     }
   });
   window.addEventListener('blur', () => { shiftHeld = false; });
@@ -235,11 +272,14 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     setTool,
     setOrtho,
     toggleOrtho: () => setOrtho(!orthoLocked),
-    finishWall,
-    zoomStep,
-    frameAll,
-    // 图纸被整体换掉（新建/示例）时：放下正在画的东西
-    resetTools() { currentTool()?.cancel(); },
+    finishWall: () => tools.wall.finish(),
+    zoomStep: (direction) => cam.zoom(direction * 300), // 相当于滚轮滚了几格
+    frameAll: () => cam.frame(getBounds()),
+    // 图纸被整体换掉（新建/示例）时：放下正在画的东西、取消选择
+    resetTools() {
+      currentTool().cancel();
+      select(null);
+    },
     get camera() { return cam.camera; },
     get orbit() { return cam.orbit; },
     get view() { return cam.view; },
