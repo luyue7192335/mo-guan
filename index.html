@@ -209,6 +209,48 @@
   <!-- 屏幕上方偶尔弹出的小提示 -->
   <div id="toast" role="status" hidden></div>
 
-  <script type="module" src="src/main.js"></script>
+  <!-- 启动。GitHub Pages 会让浏览器把旧文件留 10 分钟，刚更新完时容易新旧文件混用，程序就不工作了。
+       所以先向服务器核对每个文件是不是最新的（没变的只回一个"没变"，很快），再启动 -->
+  <script type="module">
+    const latest = (url) => fetch(url, { cache: 'no-cache' }).then((r) => r.text());
+    const cached = (url) => fetch(url, { cache: 'force-cache' }).then((r) => r.text());
+
+    // 网页和样式已经显示出来了，如果是旧的，要重新打开一次才行
+    async function pageIsOld() {
+      const page = location.href.split('#')[0];
+      const changed = await Promise.all([page, 'style.css'].map(async (url) => (await cached(url)) !== (await latest(url))));
+      return changed.includes(true);
+    }
+
+    // 代码文件：从 main.js 开始，顺着 import 一个个核对下去
+    const checked = new Set();
+    async function refresh(url) {
+      if (checked.has(url)) return;
+      checked.add(url);
+      const code = await latest(url);
+      const imports = [...code.matchAll(/(?:from|import)\s+'(\.[^']+)'/g)].map((m) => new URL(m[1], url).href);
+      await Promise.all(imports.map(refresh));
+    }
+
+    const main = new URL('src/main.js', location.href).href;
+    try {
+      const [old] = await Promise.all([pageIsOld(), refresh(main)]);
+      if (old && !sessionStorage.getItem('reloaded')) {
+        sessionStorage.setItem('reloaded', '1'); // 只重开一次，免得没完没了
+        location.reload();
+        await new Promise(() => {}); // 等网页重开，不再往下走
+      }
+      sessionStorage.removeItem('reloaded');
+    } catch { /* 核对不了（比如断网）：照常启动 */ }
+
+    try {
+      await import(main);
+    } catch (err) {
+      console.error(err);
+      const toast = document.getElementById('toast');
+      toast.textContent = '没有加载完整，请按 Ctrl + Shift + R 刷新 / Not fully loaded, please press Ctrl + Shift + R';
+      toast.hidden = false;
+    }
+  </script>
 </body>
 </html>
