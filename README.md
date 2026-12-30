@@ -1,8 +1,8 @@
-# 数字美术馆 · Digital Gallery
+# 莫馆 · Mo Guan
 
 一个可以自己搭建的网页 3D 美术馆：在**建筑模式**里画地面、画墙，再切到**展览模式**走进去看。
 
-A browser-based 3D gallery you can build yourself: draw floors and walls in **Build** mode, then walk through the space in **Exhibit** mode. The interface is available in English and Chinese. Vanilla JavaScript and Three.js, no build step.
+Mo Guan is a browser-based 3D gallery you can build yourself: draw floors and walls in **Build** mode, then walk through the space in **Exhibit** mode. The interface is available in English and Chinese. Vanilla JavaScript and Three.js, no build step.
 
 **[▶ 在线体验 / Live demo](https://luyue7192335.github.io/mo-guan/)**（建议用电脑浏览器打开，点顶栏的「02 展览」走进展厅）
 

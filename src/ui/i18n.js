@@ -12,7 +12,7 @@
 // ============================================================
 
 const TEXT = {
-  'app.title': ['数字美术馆', 'Digital Gallery'],
+  'app.title': ['莫馆', 'Mo Guan'],
   'language.switch': ['Switch to English', '切换到中文'],
   untitled: ['无题', 'Untitled'],
 
@@ -66,8 +66,8 @@ const TEXT = {
 
   // —— 导入文件时的检查 ——
   'data.broken': ['文件内容不完整或已损坏', 'the file is incomplete or damaged'],
-  'data.foreign': ['这不是数字美术馆导出的文件', 'this file was not exported from Digital Gallery'],
-  'data.version': ['这个文件来自不同版本的数字美术馆，暂时读不了', 'this file comes from a different version'],
+  'data.foreign': ['这不是莫馆导出的文件', 'this file was not exported from Mo Guan'],
+  'data.version': ['这个文件来自不同版本的莫馆，暂时读不了', 'this file comes from a different version'],
   'data.bad': ['图纸数据有问题：{what}', 'problem in the gallery data: {what}'],
   'data.blocked': ['浏览器不让保存，请改用"导出文件"', 'the browser blocked it. Use "Export file" instead'],
   'data.empty': ['没有图纸', 'no gallery found'],

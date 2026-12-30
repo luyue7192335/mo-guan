@@ -133,7 +133,8 @@ export function createShell(handlers) {
 
     setGalleryName(name) {
       $('#gallery-name').textContent = name;
-      document.title = `${name} · ${t('app.title')}`;
+      const app = t('app.title');
+      document.title = name === app ? app : `${name} · ${app}`;
     },
 
     // 保存按钮：有没保存的改动时亮起一个紫点
