@@ -153,6 +153,24 @@ export function createShell(handlers) {
       input.click();
     },
 
+    // 弹出"选择图片"窗口，选好后调用 onFiles([文件, …])
+    chooseImages(onFiles, { multiple = false } = {}) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = 'image/*';
+      input.multiple = multiple;
+      input.addEventListener('change', () => { if (input.files.length) onFiles([...input.files]); });
+      input.click();
+    },
+
+    // 作品工具的选项条：还有几张没挂，下一张长什么样
+    setArtQueue(count, thumb) {
+      const img = $('#art-next');
+      img.hidden = !thumb;
+      if (thumb) img.src = thumb;
+      $('#art-queue').textContent = count ? t('art.queue', { n: count }) : t('art.empty');
+    },
+
     setStats(data) {
       $('#stat-floors').textContent = data.floors.length;
       $('#stat-walls').textContent = data.walls.length;

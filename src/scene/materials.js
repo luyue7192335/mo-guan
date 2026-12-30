@@ -88,7 +88,10 @@ async function loadPicture(material, mediaId, key) {
 
 // 作品画面。示例画用代码画；真正的图片从图库里取
 export function artworkMaterial(artwork) {
-  const key = `art:${artwork.mediaId}:${artwork.width}x${artwork.height}`;
+  // 图片和尺寸无关，改大小时不用重新读；示例画是按长宽比现画的，比例不同要重画
+  const key = isPlaceholder(artwork.mediaId)
+    ? `art:${artwork.mediaId}:${(artwork.width / artwork.height).toFixed(2)}`
+    : `art:${artwork.mediaId}`;
   return cached(key, () => {
     const texture = isPlaceholder(artwork.mediaId)
       ? prepare(new THREE.CanvasTexture(paintPlaceholder(artwork.mediaId, artwork.width / artwork.height)))

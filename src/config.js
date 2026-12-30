@@ -11,7 +11,7 @@ export const CONFIG = {
   wallThickness: 0.06,       // 新墙默认厚度（米）
   gridSnap: 0.5,            // 网格吸附间距（米）（M2 用）
   endpointSnap: 0.3,        // 吸附到墙端点的距离（米）（M2 用）
-  artDefaultWidth: 1.0,     // 新作品默认宽度（米）（M3 用）
+  artDefaultWidth: 1.0,     // 新作品默认宽度（米）
   artCenterHeight: 1.5,     // 新作品中心离地高度（米）
   baseboardHeight: 0.06,    // 踢脚线高度（米）
   frameWidth: 0.02,         // 画框边宽（米）

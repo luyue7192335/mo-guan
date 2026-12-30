@@ -1,25 +1,27 @@
 // ============================================================
 //  editor/editor.js —— 建筑模式总控
 //  · 相机：透视 / 平面图，旋转、平移、缩放
-//  · 工具：选择 / 地面 / 墙（作品在 M3）。左键交给当前工具，右键和中键管相机
+//  · 工具：选择 / 地面 / 墙 / 作品。左键交给当前工具，右键和中键管相机
 //  · 选中：记住"现在选中了谁"，每帧画高亮，让右侧属性面板跟着变
 //  · 给工具提供"工具箱"(ctx)：当前图纸、预览层、尺寸标注、正交开关、选中……
 // ============================================================
 
 import * as THREE from 'three';
-import { state } from '../state.js';
+import { state, updateArtwork, findArtwork } from '../state.js';
+import { addImage } from '../storage/mediaStore.js';
 import { BuildCamera } from './buildCamera.js';
-import { groundPointAt, pickBuildObject } from './pointer.js';
+import { groundPointAt, pickBuildObject, wallPointAt } from './pointer.js';
 import { createOverlay } from './overlay.js';
 import { createPanel } from './panel.js';
 import { createSelectTool } from './tools/selectTool.js';
 import { createFloorTool } from './tools/floorTool.js';
 import { createWallTool } from './tools/wallTool.js';
+import { createArtTool } from './tools/artTool.js';
 import { formatCoord, isTyping } from '../ui/shell.js';
 import { t, onLanguageChange } from '../ui/i18n.js';
 
-const TOOLS = ['select', 'floor', 'wall']; // 作品工具 M3 才开放
-const TOOL_KEYS = { KeyV: 'select', KeyF: 'floor', KeyW: 'wall' };
+const TOOLS = ['select', 'floor', 'wall', 'art'];
+const TOOL_KEYS = { KeyV: 'select', KeyF: 'floor', KeyW: 'wall', KeyA: 'art' };
 
 export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, getData, getWorld, getBounds }) {
   const cam = new BuildCamera(perspCamera, orthoCamera);
@@ -34,13 +36,24 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   let shiftHeld = false;     // 按住 Shift = 临时正交
   let lastRaw = null;        // 鼠标最近一次在地面上的原始位置
   let drag = null;           // 相机拖动（右键/中键）：{ kind, button, startX, startY, moved }
-  let selection = null;      // 选中了谁：{ kind: 'wall' | 'floor', id } 或 null
+  let selection = null;      // 选中了谁：{ kind: 'wall' | 'floor' | 'artwork', id } 或 null
   let seenRevision = -1;     // 上次看到的图纸修改计数（图纸变了就刷新面板）
 
   const panel = createPanel({
     getData,
     onDeselect: () => select(null),
+    onReplaceImage: replaceImage,
     toast: shell.toast,
+  });
+
+  // 判断"点中了什么"要用到的东西
+  const view3d = () => ({
+    camera: cam.camera,
+    canvas,
+    world: getWorld(),
+    data: getData(),
+    metersPerPixel: cam.metersPerPixel(),
+    planView: cam.view === 'plan',
   });
 
   // ---------------- 给工具的"工具箱" ----------------
@@ -56,13 +69,16 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     setCursor: (c) => { canvas.style.cursor = c; },
     select: (sel) => select(sel),
     // 鼠标点中了哪面墙 / 哪块地面
-    pick: (e) => pickBuildObject(e.clientX, e.clientY, {
-      camera: cam.camera,
-      canvas,
-      world: getWorld(),
-      data: getData(),
-      metersPerPixel: cam.metersPerPixel(),
-    }),
+    pick: (e) => pickBuildObject(e.clientX, e.clientY, view3d()),
+    // 鼠标指着墙上哪一点（挂画、拖画用）
+    wallPoint: (e) => wallPointAt(e.clientX, e.clientY, view3d()),
+    chooseImages: () => chooseImages(),
+    showArtQueue: (count, thumb) => shell.setArtQueue(count, thumb),
+    // 最后一张也挂好了：换回选择工具，选中它，接着填标题
+    finishHanging(art) {
+      setTool('select');
+      select({ kind: 'artwork', id: art.id });
+    },
     // 尺寸标注：在 3D 里某一点（地面上）旁边显示一行字；warn = 红字（比如太小）
     showMeasure(text, point, warn = false) {
       const v = new THREE.Vector3(point.x, 0, point.z).project(cam.camera);
@@ -81,6 +97,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     select: createSelectTool(ctx),
     floor: createFloorTool(ctx),
     wall: createWallTool(ctx),
+    art: createArtTool(ctx),
   };
   let toolName = 'select';
   const currentTool = () => tools[toolName];
@@ -132,11 +149,25 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   }
 
   function exists(sel, data) {
-    const list = sel.kind === 'wall' ? data.walls : data.floors;
+    const list = { wall: data.walls, floor: data.floors, artwork: data.artworks }[sel.kind];
     return list.some((x) => x.id === sel.id);
   }
 
   // ---------------- 按钮调用 ----------------
+  function chooseImages() {
+    shell.chooseImages((files) => tools.art.addFiles(files), { multiple: true });
+  }
+
+  // 换图片：宽度不变，高度按新图片的比例来
+  function replaceImage(id) {
+    shell.chooseImages(async ([file]) => {
+      const image = await addImage(file);
+      const art = findArtwork(getData(), id);
+      if (!image) shell.toast(t('art.unreadable', { file: file.name }));
+      else if (art) updateArtwork(id, { mediaId: image.mediaId, height: Math.round(art.width * image.ratio * 1000) / 1000 });
+    });
+  }
+
   function setCamView(view) {
     cam.view = view;
     shell.setCam(view);
@@ -162,6 +193,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   }
 
   function refreshStatus() {
+    if (!active) return; // 展览模式里状态栏归 viewer 管
     const tool = currentTool();
     const drawing = tool.drawing ? ` · ${t('wall.drawing')}` : '';
     const picked = selection ? ` · ${t(selection.kind)} ${selection.id}` : '';
@@ -175,6 +207,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   onLanguageChange(() => {
     if (active) refreshStatus();
     panel.relabel();
+    tools.art.showQueue();
   });
 
   // ---------------- 鼠标 ----------------
@@ -279,11 +312,13 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     setOrtho,
     toggleOrtho: () => setOrtho(!orthoLocked),
     finishWall: () => tools.wall.finish(),
+    chooseImages,
     zoomStep: (direction) => cam.zoom(direction * 300), // 相当于滚轮滚了几格
     frameAll: () => cam.frame(getBounds()),
     // 图纸被整体换掉（新建/示例）时：放下正在画的东西、取消选择
     resetTools() {
       currentTool().cancel();
+      tools.art.cancel();
       select(null);
     },
     get camera() { return cam.camera; },

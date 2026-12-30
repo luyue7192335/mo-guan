@@ -96,6 +96,20 @@ export function addWall(start, end) {
   return w;
 }
 
+// 作品：art = { wallId, side, u, v, width, height, mediaId, frame }
+export function addArtwork(art) {
+  const a = {
+    id: newId('a'),
+    mediaType: 'image',
+    title: '', titleEn: '',
+    note: '', noteEn: '',
+    ...art,
+  };
+  state.data.artworks.push(a);
+  emitChange();
+  return a;
+}
+
 // ---------------- 修改东西 ----------------
 // patch：要改的字段，比如 { height: 4 } 或 { start: [1, 2], end: [5, 2] }
 export function updateWall(id, patch) {
@@ -106,14 +120,31 @@ export function updateWall(id, patch) {
   emitChange();
 }
 
-// 墙变短了：挂在上面的画往回挪，保证整幅画还在墙上（不会一半悬空）
+// 墙变短、变矮了：挂在上面的画往回挪，保证整幅画还在墙上（不会一半悬空）
 function keepArtworksOnWall(w) {
-  const length = Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]);
   for (const a of state.data.artworks) {
-    if (a.wallId !== w.id) continue;
-    const half = a.width / 2;
-    a.u = half * 2 > length ? length / 2 : Math.min(Math.max(a.u, half), length - half);
+    if (a.wallId === w.id) fitArtwork(a, w);
   }
+}
+
+// 把一幅画挪到完全在墙面之内；画比墙还大时就居中
+export function fitArtwork(a, w) {
+  const length = Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]);
+  const inside = (center, size, total) => (size > total
+    ? total / 2
+    : Math.min(Math.max(center, size / 2), total - size / 2));
+  a.u = inside(a.u, a.width, length);
+  a.v = inside(a.v, a.height, w.height);
+  return a;
+}
+
+// patch 里可以有 wallId：把画挪到另一面墙上
+export function updateArtwork(id, patch) {
+  const a = findArtwork(state.data, id);
+  if (!a) return;
+  Object.assign(a, patch);
+  fitArtwork(a, findWall(state.data, a.wallId));
+  emitChange();
 }
 
 export function updateFloor(id, patch) {
@@ -136,6 +167,11 @@ export function deleteFloor(id) {
   emitChange();
 }
 
+export function deleteArtwork(id) {
+  state.data.artworks = state.data.artworks.filter((a) => a.id !== id);
+  emitChange();
+}
+
 // ---------------- 查找 ----------------
 export function findWall(data, wallId) {
   return data.walls.find((w) => w.id === wallId) || null;
@@ -143,6 +179,10 @@ export function findWall(data, wallId) {
 
 export function findFloor(data, floorId) {
   return data.floors.find((f) => f.id === floorId) || null;
+}
+
+export function findArtwork(data, artworkId) {
+  return data.artworks.find((a) => a.id === artworkId) || null;
 }
 
 // 这面墙上挂着几幅作品（删墙前提醒用）

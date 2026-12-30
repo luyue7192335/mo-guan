@@ -10,8 +10,8 @@
 // ============================================================
 
 import {
-  updateWall, updateFloor, deleteWall, deleteFloor,
-  findWall, findFloor, countArtworksOnWall,
+  updateWall, updateFloor, updateArtwork, deleteWall, deleteFloor, deleteArtwork,
+  findWall, findFloor, findArtwork, countArtworksOnWall,
 } from '../state.js';
 import { t } from '../ui/i18n.js';
 
@@ -27,7 +27,32 @@ function wallLength(w) {
   return Math.hypot(w.end[0] - w.start[0], w.end[1] - w.start[1]);
 }
 
+// 每种东西怎么找、怎么改、怎么删
+const KINDS = {
+  wall: { find: findWall, update: updateWall, remove: deleteWall },
+  floor: { find: findFloor, update: updateFloor, remove: deleteFloor },
+  artwork: { find: findArtwork, update: updateArtwork, remove: deleteArtwork },
+};
+
+// type：不写 = 数字，'text' 一行文字，'note' 多行文字，'select' 下拉选择，'color' 颜色
 const FIELDS = {
+  artwork: [
+    { group: 'group.title' },
+    { key: 'title', label: 'field.title', type: 'text', get: (a) => a.title, set: (a, v) => ({ title: v }) },
+    { key: 'titleEn', label: 'field.titleEn', type: 'text', get: (a) => a.titleEn, set: (a, v) => ({ titleEn: v }) },
+    { key: 'note', label: 'field.note', type: 'note', get: (a) => a.note, set: (a, v) => ({ note: v }) },
+    { key: 'noteEn', label: 'field.noteEn', type: 'note', get: (a) => a.noteEn, set: (a, v) => ({ noteEn: v }) },
+    { group: 'group.size' },
+    // 改宽会同时改高（反过来也一样），画不会变形
+    { key: 'width', label: 'field.artWidth', unit: 'm', min: 0.1, get: (a) => a.width, set: (a, v) => ({ width: v, height: round(v * (a.height / a.width)) }) },
+    { key: 'height', label: 'field.artHeight', unit: 'm', min: 0.1, get: (a) => a.height, set: (a, v) => ({ height: v, width: round(v * (a.width / a.height)) }) },
+    { group: 'group.place' },
+    { key: 'u', label: 'field.along', unit: 'm', get: (a) => a.u, set: (a, v) => ({ u: v }) },
+    { key: 'v', label: 'field.center', unit: 'm', get: (a) => a.v, set: (a, v) => ({ v }) },
+    { group: 'group.look' },
+    { key: 'frame', label: 'field.frame', type: 'select', options: ['none', 'thin-white', 'thin-black', 'wood'], get: (a) => a.frame, set: (a, v) => ({ frame: v }) },
+    { button: 'art.replace' },
+  ],
   wall: [
     { group: 'group.start' },
     { key: 'sx', half: true, label: 'field.x', unit: 'm', get: (w) => w.start[0], set: (w, v) => ({ start: [v, w.start[1]] }) },
@@ -65,19 +90,20 @@ const FIELDS = {
 };
 
 // onDeselect：要取消选择时调用（删除之后、点 × 关闭面板时）；toast：提示
-export function createPanel({ getData, onDeselect, toast }) {
+// onReplaceImage(id)：点了"换图片"
+export function createPanel({ getData, onDeselect, onReplaceImage, toast }) {
   const panel = $('#props');
   const body = $('#props-body');
   let current = null; // { kind, id }
   const inputs = new Map(); // key → input
 
   function find(sel) {
-    const data = getData();
-    return sel.kind === 'wall' ? findWall(data, sel.id) : findFloor(data, sel.id);
+    return KINDS[sel.kind].find(getData(), sel.id);
   }
 
   // 选中了别的东西：按字段表重新生成输入框
   function show(sel) {
+    commit();
     if (!sel) { hide(); return; }
     const item = find(sel);
     if (!item) { hide(); return; }
@@ -88,7 +114,13 @@ export function createPanel({ getData, onDeselect, toast }) {
     panel.hidden = false;
   }
 
+  // 正在输入的内容先生效，再换到别的东西上；不然最后一次输入会丢，或者写到别人头上
+  function commit() {
+    if (body.contains(document.activeElement)) document.activeElement.blur();
+  }
+
   function hide() {
+    commit();
     current = null;
     panel.hidden = true;
   }
@@ -107,13 +139,28 @@ export function createPanel({ getData, onDeselect, toast }) {
         row = null;
         continue;
       }
+      if (field.button) {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'opt-btn props-btn';
+        button.textContent = t(field.button);
+        button.addEventListener('click', () => onReplaceImage(current.id));
+        body.appendChild(button);
+        continue;
+      }
       const label = document.createElement('label');
       label.className = field.half ? 'field half' : 'field';
       const name = document.createElement('span');
       name.textContent = t(field.label);
-      const input = document.createElement('input');
+      const input = document.createElement({ note: 'textarea', select: 'select' }[field.type] || 'input');
       if (field.type === 'color') {
         input.type = 'color';
+      } else if (field.type === 'select') {
+        for (const value of field.options) input.add(new Option(t(`frame.${value}`), value));
+      } else if (field.type === 'note') {
+        input.rows = 2;
+      } else if (field.type === 'text') {
+        input.type = 'text';
       } else {
         // 用普通文本框而不是数字框：数字框会按电脑的语言显示成 "2,5"，这里统一显示 "2.5"
         input.type = 'text';
@@ -123,9 +170,9 @@ export function createPanel({ getData, onDeselect, toast }) {
       // 改完（按回车或点别处）才生效；颜色是选好就生效
       input.addEventListener('change', () => apply(field, input));
       input.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') input.blur();
+        if (e.key === 'Enter' && field.type !== 'note') input.blur(); // 说明里回车是换行
         // ↑ ↓ 微调
-        if (field.type !== 'color' && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
+        if (!field.type && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {
           e.preventDefault();
           const step = (field.step ?? 0.05) * (e.key === 'ArrowUp' ? 1 : -1);
           input.value = round(parseNumber(input.value) + step);
@@ -160,7 +207,7 @@ export function createPanel({ getData, onDeselect, toast }) {
     const item = current && find(current);
     if (!item) return;
     let value = input.value;
-    if (field.type !== 'color') {
+    if (!field.type) {
       value = parseNumber(value);
       if (!Number.isFinite(value) || (field.min !== undefined && value < field.min)) {
         toast(t(field.min !== undefined ? 'field.min' : 'field.number', { field: t(field.label), min: field.min }));
@@ -170,8 +217,7 @@ export function createPanel({ getData, onDeselect, toast }) {
       value = round(value);
     }
     const patch = field.set(item, value);
-    if (current.kind === 'wall') updateWall(current.id, patch);
-    else updateFloor(current.id, patch);
+    KINDS[current.kind].update(current.id, patch);
   }
 
   // 图纸变了（比如拖动了）：把数值更新到输入框（正在输入的那个不打扰）
@@ -181,7 +227,7 @@ export function createPanel({ getData, onDeselect, toast }) {
     for (const { input, field } of inputs.values()) {
       if (document.activeElement === input) continue;
       const v = field.get(item);
-      input.value = field.type === 'color' ? v : round(v);
+      input.value = field.type ? v ?? '' : round(v);
     }
   }
 
@@ -198,8 +244,7 @@ export function createPanel({ getData, onDeselect, toast }) {
     if (!window.confirm(message)) return;
     const sel = current;
     hide();
-    if (sel.kind === 'wall') deleteWall(sel.id);
-    else deleteFloor(sel.id);
+    KINDS[sel.kind].remove(sel.id);
     onDeselect();
   }
 

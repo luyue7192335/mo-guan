@@ -1,9 +1,10 @@
 // 把鼠标在屏幕上的位置，换算成"地面上的坐标"（平面图上的 x、z，单位米），
 // 以及"鼠标点中了哪面墙/哪块地面"。
 // 做法：从相机穿过鼠标位置射出一条线（射线），看它先碰到什么。
-// M3 起还会加"墙上哪一点"（挂画用）。
+// 还有"鼠标指着墙上哪一点"（挂画、拖画用）。
 
 import * as THREE from 'three';
+import { wallAxes } from '../scene/wallMath.js';
 
 const raycaster = new THREE.Raycaster();
 const ndc = new THREE.Vector2();
@@ -25,44 +26,39 @@ export function groundPointAt(clientX, clientY, camera, canvas) {
 }
 
 // ============================================================
-//  建筑模式里"鼠标点中了什么"：返回 { kind: 'wall' | 'floor', id } 或 null
+//  建筑模式里"鼠标点中了什么"：返回 { kind: 'wall' | 'floor' | 'artwork', id } 或 null
 //  三步，先到先得：
 //  1. 从相机射一条线，先碰到哪面墙（透视里墙是立体的，这样最准）
-//     碰到的是墙上的画 → 算作点中这面墙（画在 M3 才能单独选）
+//     先碰到墙上的画 → 就是这幅画
+//     平面图是从正上方看，墙和画都只是细线，这一步跳过
 //  2. 鼠标在地面上的位置离某面墙的中线够近（约 8 个屏幕像素）→ 这面墙
 //     （平面图里墙只是一条细线，很难正好点中，所以放宽一点）
+//     平面图里，点在画的那一侧、画的宽度范围内 → 这幅画
 //  3. 鼠标在某块地面范围内 → 这块地面（重叠时选后画的那块）
 // ============================================================
-export function pickBuildObject(clientX, clientY, { camera, canvas, world, data, metersPerPixel }) {
+export function pickBuildObject(clientX, clientY, { camera, canvas, world, data, metersPerPixel, planView }) {
   aim(clientX, clientY, camera, canvas);
 
   // 1. 射线碰到的墙
-  for (const h of raycaster.intersectObject(world.root, true)) {
-    const owner = findOwner(h.object);
-    if (!owner) continue;
-    if (owner.kind === 'wall') return { kind: 'wall', id: owner.id };
-    if (owner.kind === 'artwork') {
-      const art = data.artworks.find((a) => a.id === owner.id);
-      if (art) return { kind: 'wall', id: art.wallId };
-    }
-    break; // 先碰到的是地面：墙如果在后面，被挡住了，不算
+  if (!planView) {
+    const owner = firstOwner(world);
+    // 先碰到的是地面：墙如果在后面，被挡住了，不算
+    if (owner && owner.kind !== 'floor') return { kind: owner.kind, id: owner.id };
   }
 
   const ground = raycaster.ray.intersectPlane(groundPlane, hit) ? { x: hit.x, z: hit.z } : null;
   if (!ground) return null;
 
   // 2. 离墙中线够近
-  let best = null;
-  let bestDist = Infinity;
-  for (const w of data.walls) {
-    const d = distanceToSegment(ground, w.start, w.end);
-    const tolerance = Math.max(w.thickness / 2, 8 * metersPerPixel);
-    if (d <= tolerance && d < bestDist) {
-      best = w;
-      bestDist = d;
+  const near = nearestWall(ground, data.walls, 8 * metersPerPixel);
+  if (near) {
+    if (planView) {
+      const { u, side } = alongWall(ground, near);
+      const art = data.artworks.find((a) => a.wallId === near.id && a.side === side && Math.abs(a.u - u) <= a.width / 2);
+      if (art) return { kind: 'artwork', id: art.id };
     }
+    return { kind: 'wall', id: near.id };
   }
-  if (best) return { kind: 'wall', id: best.id };
 
   // 3. 在地面范围内（倒着找：后画的在"上面"）
   for (let i = data.floors.length - 1; i >= 0; i--) {
@@ -72,6 +68,61 @@ export function pickBuildObject(clientX, clientY, { camera, canvas, world, data,
     }
   }
   return null;
+}
+
+// ============================================================
+//  挂画、拖画用：鼠标指着墙上哪一点
+//  返回 { wallId, side, u, v }（和作品记位置的方式一样）；没指着墙返回 null
+//  平面图里看不出高度，v 是 null
+// ============================================================
+export function wallPointAt(clientX, clientY, { camera, canvas, world, data, metersPerPixel, planView }) {
+  aim(clientX, clientY, camera, canvas);
+
+  if (planView) {
+    if (!raycaster.ray.intersectPlane(groundPlane, hit)) return null;
+    const wall = nearestWall(hit, data.walls, 16 * metersPerPixel);
+    return wall && { wallId: wall.id, ...alongWall(hit, wall), v: null };
+  }
+
+  const owner = firstOwner(world);
+  if (!owner || owner.kind === 'floor') return null;
+  // 指着的是已经挂着的画：算它所在的那面墙
+  const art = owner.kind === 'artwork' && data.artworks.find((a) => a.id === owner.id);
+  const wall = data.walls.find((w) => w.id === (art ? art.wallId : owner.id));
+  if (!wall) return null;
+  const { u, side } = alongWall(owner.point, wall);
+  return { wallId: wall.id, u, side, v: owner.point.y };
+}
+
+// 射线最先碰到的墙 / 地面 / 作品：{ kind, id, point }
+function firstOwner(world) {
+  for (const h of raycaster.intersectObject(world.root, true)) {
+    const owner = findOwner(h.object);
+    if (owner) return { kind: owner.kind, id: owner.id, point: h.point };
+  }
+  return null;
+}
+
+// 点 p 沿墙走了多远（u）、在墙的哪一面（side）
+function alongWall(p, wall) {
+  const { dir, normal } = wallAxes(wall);
+  const dx = p.x - wall.start[0];
+  const dz = p.z - wall.start[1];
+  return { u: dx * dir.x + dz * dir.z, side: dx * normal.x + dz * normal.z >= 0 ? 1 : -1 };
+}
+
+// 离点 p 最近、并且在 reach 米以内的墙
+function nearestWall(p, walls, reach) {
+  let best = null;
+  let bestDist = Infinity;
+  for (const w of walls) {
+    const d = distanceToSegment(p, w.start, w.end);
+    if (d <= Math.max(w.thickness / 2, reach) && d < bestDist) {
+      best = w;
+      bestDist = d;
+    }
+  }
+  return best;
 }
 
 // 往上找带 kind 标记的那一层（墙是一个组，射线碰到的是组里的长方体）

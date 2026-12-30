@@ -363,6 +363,7 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   white-space: nowrap;
   transition: border-color 0.2s, background 0.2s;
 }
+.art-next { height: 32px; max-width: 64px; border: 1px solid var(--signal); }
 .opt-btn small { color: var(--dim); font-size: 11px; }
 .opt-btn:hover { border-color: var(--signal); }
 .opt-btn[aria-pressed="true"] { background: var(--signal); border-color: var(--signal); color: #fff; }
@@ -444,7 +445,7 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
 .field.half { grid-template-columns: 12px 1fr 10px; gap: 6px; }
 .field span { color: var(--muted); font-size: 12px; }
 .field em { font-style: normal; color: var(--dim); font-size: 11px; }
-.field input {
+.field input, .field textarea, .field select {
   width: 100%;
   height: 28px;
   padding: 0 8px;
@@ -454,8 +455,11 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   font-family: var(--font-mono);
   font-size: 12px;
 }
-.field input:focus { outline: none; border-color: var(--signal); }
+.field textarea { height: auto; padding: 6px 8px; resize: vertical; font-family: var(--font-cjk); line-height: 1.4; }
+.field input:focus, .field textarea:focus, .field select:focus { outline: none; border-color: var(--signal); }
 .field input[type="color"] { padding: 2px; cursor: pointer; }
+
+.props-btn { width: 100%; justify-content: center; margin-top: 6px; }
 
 .props-foot { padding: 8px 16px 12px; border-top: 1px solid var(--line); }
 /* 删除：危险操作用红色，和紫色"可操作"区分开 */

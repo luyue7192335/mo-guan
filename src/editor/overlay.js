@@ -7,6 +7,8 @@
 
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
+import { artworkPose } from '../scene/wallMath.js';
+import { artworkMaterial } from '../scene/materials.js';
 
 const PURPLE = '#b14dff';
 
@@ -93,8 +95,31 @@ export function createOverlay(scene) {
     group.add(obj);
   }
 
-  // 墙的辅助线：图纸变了才重新摆（revision 是 state.js 的修改计数）
-  function syncAids(walls, revision) {
+  // —— 作品：选中时的紫色线框；挂画时跟着鼠标的半透明预览 ——
+  const artOutline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), outlineMaterial);
+  const artPreview = new THREE.Mesh(
+    new THREE.PlaneGeometry(1, 1),
+    topMaterial({ opacity: 0.8, side: THREE.DoubleSide }),
+  );
+  for (const obj of [artOutline, artPreview]) {
+    obj.renderOrder = 1003;
+    obj.visible = false;
+    group.add(obj);
+  }
+  // 平面图里每幅画也有一条短线，贴在它挂的那一侧
+  const artAidMaterial = topMaterial({ color: '#d3b0ff' });
+
+  // 把一个 1×1 的平面摆到作品的位置上；margin：比画大一圈多少米
+  function placeOnWall(obj, art, wall, margin) {
+    const { position, facing } = artworkPose(art, wall);
+    obj.position.copy(position).addScaledVector(facing, 0.04);
+    obj.rotation.y = Math.atan2(facing.x, facing.z);
+    obj.scale.set(art.width + margin, art.height + margin, 1);
+    obj.visible = true;
+  }
+
+  // 墙和画的辅助线：图纸变了才重新摆（revision 是 state.js 的修改计数）
+  function syncAids({ walls, artworks }, revision) {
     if (revision === aidRevision) return;
     aidRevision = revision;
     aidGroup.clear();
@@ -106,6 +131,16 @@ export function createOverlay(scene) {
       m.rotation.y = Math.atan2(-dz, dx);
       m.userData = { id: w.id, length: Math.hypot(dx, dz) + w.thickness, thickness: w.thickness };
       m.renderOrder = 998;
+      aidGroup.add(m);
+    }
+    for (const a of artworks) {
+      const wall = walls.find((w) => w.id === a.wallId);
+      if (!wall) continue;
+      const { position, facing } = artworkPose(a, wall);
+      const m = new THREE.Mesh(aidGeometry, artAidMaterial);
+      m.rotation.y = Math.atan2(facing.x, facing.z);
+      m.userData = { artId: a.id, width: a.width, facing, base: position.setY(wall.height + 0.03) };
+      m.renderOrder = 999;
       aidGroup.add(m);
     }
   }
@@ -145,14 +180,28 @@ export function createOverlay(scene) {
     },
     hideWall() { wallPreview.visible = false; },
 
+    // 挂画预览：art 还不在图纸里，只是"如果点下去会挂成这样"
+    showArtwork(art, wall) {
+      artPreview.material.map = artworkMaterial(art).map;
+      placeOnWall(artPreview, art, wall, 0);
+    },
+    hideArtwork() { artPreview.visible = false; },
+
     // 每帧调用：摆好平面图辅助线和选中高亮
     //   data、revision：当前图纸和它的修改计数
     //   selection：{ kind, id } 或 null
     //   planView：是不是平面图（辅助线只在平面图里显示）
     update({ data, revision, selection, planView, metersPerPixel }) {
-      syncAids(data.walls, revision);
+      syncAids(data, revision);
       aidGroup.visible = planView;
       for (const m of aidGroup.children) {
+        if (m.userData.artId) {
+          const picked = selection?.kind === 'artwork' && selection.id === m.userData.artId;
+          m.material = picked ? aidSelectedMaterial : artAidMaterial;
+          m.position.copy(m.userData.base).addScaledVector(m.userData.facing, 5 * metersPerPixel);
+          m.scale.set(m.userData.width, 1, 4 * metersPerPixel);
+          continue;
+        }
         const selected = selection?.kind === 'wall' && selection.id === m.userData.id;
         const px = selected ? 5 : 3; // 屏幕上的粗细（像素）
         m.material = selected ? aidSelectedMaterial : aidMaterial;
@@ -161,7 +210,12 @@ export function createOverlay(scene) {
 
       wallOutline.visible = false;
       floorOutline.visible = false;
-      if (selection?.kind === 'wall') {
+      artOutline.visible = false;
+      if (selection?.kind === 'artwork' && !planView) {
+        const a = data.artworks.find((x) => x.id === selection.id);
+        const w = a && data.walls.find((x) => x.id === a.wallId);
+        if (w) placeOnWall(artOutline, a, w, 0.08);
+      } else if (selection?.kind === 'wall') {
         const w = data.walls.find((x) => x.id === selection.id);
         if (w) {
           const dx = w.end[0] - w.start[0];
@@ -190,6 +244,8 @@ export function createOverlay(scene) {
       aidGroup.visible = false;
       wallOutline.visible = false;
       floorOutline.visible = false;
+      artOutline.visible = false;
+      artPreview.visible = false;
     },
   };
 }

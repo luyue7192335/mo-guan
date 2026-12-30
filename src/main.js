@@ -150,6 +150,7 @@ function handleAction(name) {
     case 'next-work': viewer.nextArtwork(); break;
     case 'ortho': editor.toggleOrtho(); break;
     case 'end-wall': editor.finishWall(); break;
+    case 'choose-images': editor.chooseImages(); break;
     case 'language': toggleLanguage(); break;
     case 'save': saveGallery(); break;
     case 'export': exportGallery(); break;
@@ -242,7 +243,7 @@ function switchGallery(load, { unsaved = false, isSaved = false } = {}) {
 
 // 属性面板里正在输入的数字，要离开输入框才生效；先让它生效，免得漏掉最后一个改动
 function commitTyping() {
-  if (document.activeElement?.matches('input')) document.activeElement.blur();
+  if (document.activeElement?.matches('input, textarea, select')) document.activeElement.blur();
 }
 
 // 关网页 / 刷新时，有没保存的改动就让浏览器拦一下

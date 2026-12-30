@@ -90,9 +90,9 @@
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V8l8-4 8 4v10"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="18" r="1.6"/></svg>
       <span data-i18n="wall">墙</span><kbd>W</kbd>
     </button>
-    <button type="button" class="tool" data-tool="art" disabled title="还没开放" data-i18n-title="art.soon">
+    <button type="button" class="tool" data-tool="art" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 16l4-4 3 3 3-4 4 5" class="thin"/></svg>
-      <span data-i18n="art">作品</span><em>SOON</em>
+      <span data-i18n="art">作品</span><kbd>A</kbd>
     </button>
   </aside>
 
@@ -109,6 +109,12 @@
       </button>
       <button type="button" class="opt-btn" data-action="end-wall" data-i18n="wall.end">结束这条墙</button>
       <span class="opt-note" data-i18n="wall.note">靠近端点自动吸附 · 点回起点自动闭合</span>
+    </div>
+    <div class="opt-group" data-options-for="art">
+      <span class="opt-title"><span data-i18n="art">作品</span><small class="micro">ART</small></span>
+      <button type="button" class="opt-btn" data-action="choose-images" data-i18n="art.choose">选择图片</button>
+      <img class="art-next" id="art-next" alt="" hidden>
+      <span class="opt-note" id="art-queue" data-i18n="art.empty">可以一次选多张，选好后逐张点到墙上</span>
     </div>
   </div>
 
