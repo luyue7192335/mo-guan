@@ -36,75 +36,79 @@
 
       <!-- 整份图纸的操作：保存单独放外面，其他的收进"图纸"菜单 -->
       <div class="file-actions">
-        <button type="button" class="file-btn" id="save-button" data-action="save">保存<i aria-hidden="true"></i></button>
+        <button type="button" class="file-btn" id="save-button" data-action="save"><span data-i18n="save">保存</span><i aria-hidden="true"></i></button>
         <div class="file-menu-wrap" data-for="build">
-          <button type="button" class="file-btn" id="file-menu-button" aria-expanded="false" aria-controls="file-menu">图纸 ▾</button>
+          <button type="button" class="file-btn" id="file-menu-button" aria-expanded="false" aria-controls="file-menu"><span data-i18n="file.menu">图纸</span> ▾</button>
           <div class="file-menu" id="file-menu" hidden>
-            <button type="button" data-action="export">导出文件<small>存成文件，可以备份、带到别的电脑</small></button>
-            <button type="button" data-action="import">导入文件<small>打开以前导出的展厅</small></button>
+            <button type="button" data-action="export"><span data-i18n="file.export">导出文件</span><small data-i18n="file.export.note">存成文件，可以备份、带到别的电脑</small></button>
+            <button type="button" data-action="import"><span data-i18n="file.import">导入文件</span><small data-i18n="file.import.note">打开以前导出的展厅</small></button>
             <hr>
-            <button type="button" data-action="open-saved">回到上次保存</button>
-            <button type="button" data-action="new-gallery">新建空白展厅</button>
-            <button type="button" data-action="load-demo">打开示例展厅</button>
+            <button type="button" data-action="open-saved" data-i18n="file.saved">回到上次保存</button>
+            <button type="button" data-action="new-gallery" data-i18n="file.new">新建空白展厅</button>
+            <button type="button" data-action="load-demo" data-i18n="file.demo">打开示例展厅</button>
           </div>
         </div>
       </div>
     </div>
 
     <!-- 模式切换：建筑 / 展览 -->
-    <nav class="mode-switch" aria-label="模式">
+    <nav class="mode-switch" aria-label="模式" data-i18n-label="mode">
       <button type="button" data-mode-btn="build" aria-pressed="true">
         <span class="idx">01</span>
-        <span class="label">建筑<small>BUILD</small></span>
+        <span class="label"><span data-i18n="build">建筑</span><small class="micro">BUILD</small></span>
       </button>
       <button type="button" data-mode-btn="exhibit" aria-pressed="false">
         <span class="idx">02</span>
-        <span class="label">展览<small>EXHIBIT</small></span>
+        <span class="label"><span data-i18n="exhibit">展览</span><small class="micro">EXHIBIT</small></span>
       </button>
     </nav>
 
     <!-- 图纸里有多少东西（真实数据） -->
+    <div class="topbar-right">
     <dl class="stats">
-      <div><dt>地面<small>FLOORS</small></dt><dd id="stat-floors">0</dd></div>
-      <div><dt>墙<small>WALLS</small></dt><dd id="stat-walls">0</dd></div>
-      <div><dt>作品<small>WORKS</small></dt><dd id="stat-artworks">0</dd></div>
+      <div><dt><span data-i18n="stats.floors">地面</span><small class="micro">FLOORS</small></dt><dd id="stat-floors">0</dd></div>
+      <div><dt><span data-i18n="stats.walls">墙</span><small class="micro">WALLS</small></dt><dd id="stat-walls">0</dd></div>
+      <div><dt><span data-i18n="stats.artworks">作品</span><small class="micro">WORKS</small></dt><dd id="stat-artworks">0</dd></div>
     </dl>
+    <!-- 切换语言：按钮上写的是"点了会变成什么" -->
+    <button type="button" class="file-btn" id="language-button" data-action="language" data-i18n-label="language.switch" data-i18n-title="language.switch">EN</button>
+    </div>
   </header>
 
   <!-- ===================== 左侧工具栏：建筑模式 ===================== -->
-  <aside class="rail" data-for="build" aria-label="建筑工具">
-    <p class="rail-title">TOOLS<span>工具</span></p>
+  <aside class="rail" data-for="build" aria-label="建筑工具" data-i18n-label="tools">
+    <p class="rail-title">TOOLS<span class="micro">工具</span></p>
     <button type="button" class="tool" data-tool="select" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 8-6 2-3 6z"/></svg>
-      <span>选择</span><kbd>V</kbd>
+      <span data-i18n="select">选择</span><kbd>V</kbd>
     </button>
     <button type="button" class="tool" data-tool="floor" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16v12H4z"/><path d="M4 12h16M12 6v12" class="thin"/></svg>
-      <span>地面</span><kbd>F</kbd>
+      <span data-i18n="floor">地面</span><kbd>F</kbd>
     </button>
     <button type="button" class="tool" data-tool="wall" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 18V8l8-4 8 4v10"/><circle cx="4" cy="18" r="1.6"/><circle cx="20" cy="18" r="1.6"/></svg>
-      <span>墙</span><kbd>W</kbd>
+      <span data-i18n="wall">墙</span><kbd>W</kbd>
     </button>
-    <button type="button" class="tool" data-tool="art" disabled title="M3 开放">
+    <button type="button" class="tool" data-tool="art" disabled title="还没开放" data-i18n-title="art.soon">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 16l4-4 3 3 3-4 4 5" class="thin"/></svg>
-      <span>作品</span><em>SOON</em>
+      <span data-i18n="art">作品</span><em>SOON</em>
     </button>
   </aside>
 
   <!-- ===================== 工具选项（选中某个工具时出现在顶栏下方） ===================== -->
   <div class="tool-options" id="tool-options" hidden>
     <div class="opt-group" data-options-for="floor">
-      <span class="opt-title">地面<small>FLOOR</small></span>
-      <span class="opt-note">按住左键拖出矩形 · 角点对齐 0.5 m 网格 · 至少 1 × 1 m</span>
+      <span class="opt-title"><span data-i18n="floor">地面</span><small class="micro">FLOOR</small></span>
+      <span class="opt-note" data-i18n="floor.note">按住左键拖出矩形 · 角点对齐 0.5 m 网格 · 至少 1 × 1 m</span>
     </div>
     <div class="opt-group" data-options-for="wall">
-      <span class="opt-title">墙<small>WALL</small></span>
+      <span class="opt-title"><span data-i18n="wall">墙</span><small class="micro">WALL</small></span>
       <button type="button" class="opt-btn" data-action="ortho" aria-pressed="false">
-        正交<small>只画横竖</small>
+        <span data-i18n="ortho">正交</span><small data-i18n="ortho.note">只画横竖</small>
       </button>
-      <button type="button" class="opt-btn" data-action="end-wall">结束这条墙</button>
-      <span class="opt-note">靠近端点自动吸附 · 点回起点自动闭合</span>
+      <button type="button" class="opt-btn" data-action="end-wall" data-i18n="wall.end">结束这条墙</button>
+      <span class="opt-note" data-i18n="wall.note">靠近端点自动吸附 · 点回起点自动闭合</span>
     </div>
   </div>
 
@@ -113,44 +117,44 @@
 
   <!-- ===================== 属性面板（建筑模式里选中东西后出现在右侧） =====================
        输入框由 editor/panel.js 按"字段表"生成 -->
-  <aside class="props" id="props" aria-label="属性" hidden>
+  <aside class="props" id="props" aria-label="属性" data-i18n-label="props" hidden>
     <header class="props-head">
       <div>
         <p class="kicker" id="props-kicker">WALL · w_1</p>
         <h2 id="props-title">墙</h2>
       </div>
-      <button type="button" class="props-close" id="props-close" aria-label="取消选择">×</button>
+      <button type="button" class="props-close" id="props-close" aria-label="取消选择" data-i18n-label="deselect">×</button>
     </header>
     <div class="props-body" id="props-body"></div>
     <footer class="props-foot">
-      <button type="button" class="danger-btn" id="props-delete">删除<kbd>Delete</kbd></button>
+      <button type="button" class="danger-btn" id="props-delete"><span data-i18n="delete">删除</span><kbd>Delete</kbd></button>
     </footer>
   </aside>
 
   <!-- ===================== 左侧工具栏：展览模式 ===================== -->
-  <aside class="rail" data-for="exhibit" aria-label="视角">
-    <p class="rail-title">VIEW<span>视角</span></p>
+  <aside class="rail" data-for="exhibit" aria-label="视角" data-i18n-label="view">
+    <p class="rail-title">VIEW<span class="micro">视角</span></p>
     <button type="button" class="tool" data-view="overview" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l9-5 9 5-9 5z"/><path d="M3 14l9 5 9-5" class="thin"/></svg>
-      <span>俯瞰</span>
+      <span data-i18n="overview">俯瞰</span>
     </button>
     <button type="button" class="tool" data-view="walk" aria-pressed="false">
       <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="5" r="2.2"/><path d="M12 8v7M8 21l4-6 4 6M7 11h10"/></svg>
-      <span>漫步</span>
+      <span data-i18n="walk">漫步</span>
     </button>
   </aside>
 
   <!-- ===================== 右下角：相机控制 ===================== -->
-  <div class="dock" aria-label="相机">
+  <div class="dock" aria-label="相机" data-i18n-label="camera">
     <div class="segmented" data-for="build">
-      <button type="button" data-cam="persp" aria-pressed="true">透视</button>
-      <button type="button" data-cam="plan" aria-pressed="false">平面图</button>
+      <button type="button" data-cam="persp" aria-pressed="true" data-i18n="persp">透视</button>
+      <button type="button" data-cam="plan" aria-pressed="false" data-i18n="plan">平面图</button>
     </div>
     <div class="dock-row">
-      <button type="button" class="icon-btn" data-action="zoom-out" aria-label="拉远">−</button>
-      <button type="button" class="icon-btn" data-action="zoom-in" aria-label="拉近">+</button>
-      <button type="button" class="text-btn" data-action="frame">全景</button>
-      <button type="button" class="text-btn" data-action="grid" aria-pressed="true">网格</button>
+      <button type="button" class="icon-btn" data-action="zoom-out" aria-label="拉远" data-i18n-label="zoom.out">−</button>
+      <button type="button" class="icon-btn" data-action="zoom-in" aria-label="拉近" data-i18n-label="zoom.in">+</button>
+      <button type="button" class="text-btn" data-action="frame" data-i18n="frame">全景</button>
+      <button type="button" class="text-btn" data-action="grid" aria-pressed="true" data-i18n="grid">网格</button>
     </div>
   </div>
 
@@ -190,9 +194,9 @@
     <h2 id="dossier-title"></h2>
     <p class="dossier-note" id="dossier-note"></p>
     <div class="dossier-actions">
-      <button type="button" data-action="prev-work" aria-label="上一幅">‹ 上一幅</button>
-      <button type="button" data-action="back" class="primary">返回</button>
-      <button type="button" data-action="next-work" aria-label="下一幅">下一幅 ›</button>
+      <button type="button" data-action="prev-work" data-i18n="prev">‹ 上一幅</button>
+      <button type="button" data-action="back" class="primary" data-i18n="back">返回</button>
+      <button type="button" data-action="next-work" data-i18n="next">下一幅 ›</button>
     </div>
   </section>
 

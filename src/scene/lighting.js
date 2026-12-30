@@ -55,7 +55,16 @@ export function createLighting(scene) {
     scene.fog = isExhibit ? fog : null;
   }
 
-  return { setMode };
+  // 展厅大时俯瞰要站得更高，离展厅更远，雾会把整个展厅压暗。
+  // 所以镜头每比 12.5 m 高出一段，雾就往后退同样远；走在展厅里时完全不受影响
+  const { near, far } = fog;
+  function setViewHeight(height) {
+    const extra = Math.max(0, height - 12.5) * 1.3; // 俯瞰是斜着看的，距离比高度大一些
+    fog.near = near + extra;
+    fog.far = far + extra;
+  }
+
+  return { setMode, setViewHeight };
 }
 
 // 3. 一幅画的射灯：装在墙顶高度、离墙一段距离的地方，对准画的中心

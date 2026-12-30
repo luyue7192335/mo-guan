@@ -13,18 +13,13 @@ import { WalkControls } from './walkControls.js';
 import { findOpenSpot } from './collision.js';
 import { computeFocusPose, CameraFlight } from './focus.js';
 import { formatCoord } from '../ui/shell.js';
+import { t, localized, onLanguageChange } from '../ui/i18n.js';
 
 const MOVE_KEYS = {
   KeyW: ['forward', 1], ArrowUp: ['forward', 1],
   KeyS: ['forward', -1], ArrowDown: ['forward', -1],
   KeyD: ['right', 1], ArrowRight: ['right', 1],
   KeyA: ['right', -1], ArrowLeft: ['right', -1],
-};
-
-const HINT = {
-  overview: '<b>WASD</b> 平移 · <b>右键拖</b> 旋转 · <b>滚轮</b> 缩放 · <b>点作品</b> 走近看',
-  walk: '<b>WASD</b> 走动 · <b>Shift</b> 快走 · <b>右键拖</b> 转头 · <b>点作品</b> 走近看',
-  focused: '<b>返回</b> 或 <b>Esc</b> / 任意移动键离开',
 };
 
 export function createViewer({ camera, canvas, getData, getWorld, shell }) {
@@ -135,16 +130,32 @@ export function createViewer({ camera, canvas, getData, getWorld, shell }) {
     shell.hideDossier();
     flyTo(computeFocusPose(artwork, wall, camera, shell.focusInsets()), CONFIG.focusDuration, () => {
       phase = 'focused';
-      shell.showDossier({
-        index: index + 1,
-        total: data.artworks.length,
-        title: artwork.title,
-        note: artwork.note,
-      });
+      showDossier();
       refreshUi();
     });
     refreshUi();
   }
+
+  // 作品信息面板：按当前语言显示标题和说明
+  function showDossier() {
+    const { artworks } = getData();
+    const index = artworks.findIndex((a) => a.id === focusedId);
+    const artwork = artworks[index];
+    if (!artwork) return;
+    shell.showDossier({
+      index: index + 1,
+      total: artworks.length,
+      title: localized(artwork, 'title'),
+      note: localized(artwork, 'note'),
+    });
+  }
+
+  // 换了语言：状态栏和作品信息重新写一遍
+  onLanguageChange(() => {
+    if (!active) return;
+    refreshUi();
+    if (phase === 'focused') showDossier();
+  });
 
   // 上一幅 / 下一幅（按图纸里的顺序）
   function stepArtwork(delta) {
@@ -206,8 +217,8 @@ export function createViewer({ camera, canvas, getData, getWorld, shell }) {
     shell.setView(view);
     shell.setZoomEnabled(view === 'overview');
     shell.setStatus({
-      mode: `EXHIBIT · ${view === 'overview' ? '俯瞰' : '漫步'}${focusedId ? ' · 观看作品' : ''}`,
-      hint: focusedId ? HINT.focused : HINT[view],
+      mode: `EXHIBIT · ${t(view)}${focusedId ? ` · ${t('viewing')}` : ''}`,
+      hint: t(focusedId ? 'focused.hint' : `${view}.hint`),
     });
   }
 

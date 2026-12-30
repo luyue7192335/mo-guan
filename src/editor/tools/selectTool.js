@@ -8,6 +8,7 @@
 
 import { updateWall, updateFloor, findWall, findFloor } from '../../state.js';
 import { snapToGrid } from '../snapping.js';
+import { t } from '../../ui/i18n.js';
 
 const DRAG_THRESHOLD = 4; // 像素：按下后移动超过这么多才算"拖"，否则算"点"
 
@@ -77,7 +78,7 @@ export function createSelectTool(ctx) {
       if (current && (current.start[0] !== sx || current.start[1] !== sz)) {
         updateWall(o.id, { start: [sx, sz], end: [o.end[0] + ox, o.end[1] + oz] });
       }
-      ctx.showMeasure(`移动 ${Math.hypot(ox, oz).toFixed(2)} m`, {
+      ctx.showMeasure(t('select.moved', { distance: Math.hypot(ox, oz).toFixed(2) }), {
         x: (sx + o.end[0] + ox) / 2,
         z: (sz + o.end[1] + oz) / 2,
       });
@@ -92,7 +93,7 @@ export function createSelectTool(ctx) {
 
   return {
     name: 'select',
-    hint: '<b>点</b> 选中墙或地面 · <b>拖选中的</b> 移动 · <b>拖空白</b> 平移 · <b>Delete</b> 删除',
+    get hint() { return t('select.hint'); },
     onPointerDown,
     onPointerMove,
     onPointerUp,

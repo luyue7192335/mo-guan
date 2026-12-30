@@ -16,10 +16,10 @@ import { createSelectTool } from './tools/selectTool.js';
 import { createFloorTool } from './tools/floorTool.js';
 import { createWallTool } from './tools/wallTool.js';
 import { formatCoord, isTyping } from '../ui/shell.js';
+import { t, onLanguageChange } from '../ui/i18n.js';
 
-const TOOL_NAMES = { select: '选择', floor: '地面', wall: '墙', art: '作品' };
+const TOOLS = ['select', 'floor', 'wall']; // 作品工具 M3 才开放
 const TOOL_KEYS = { KeyV: 'select', KeyF: 'floor', KeyW: 'wall' };
-const KIND_NAMES = { wall: '墙', floor: '地面' };
 
 export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, getData, getWorld, getBounds }) {
   const cam = new BuildCamera(perspCamera, orthoCamera);
@@ -145,7 +145,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   }
 
   function setTool(name) {
-    if (!(name in TOOL_NAMES) || name === 'art') return; // 作品工具 M3 才开放
+    if (!TOOLS.includes(name)) return;
     currentTool().deactivate();
     if (name !== 'select') select(null); // 换去画东西时，取消选择
     toolName = name;
@@ -163,13 +163,19 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
 
   function refreshStatus() {
     const tool = currentTool();
-    const drawing = tool.drawing ? ' · 画墙中' : '';
-    const picked = selection ? ` · ${KIND_NAMES[selection.kind]} ${selection.id}` : '';
+    const drawing = tool.drawing ? ` · ${t('wall.drawing')}` : '';
+    const picked = selection ? ` · ${t(selection.kind)} ${selection.id}` : '';
     shell.setStatus({
-      mode: `BUILD · ${TOOL_NAMES[toolName]}${drawing}${picked} · ${cam.view === 'plan' ? '平面图' : '透视'}`,
+      mode: `BUILD · ${t(toolName)}${drawing}${picked} · ${t(cam.view)}`,
       hint: tool.hint,
     });
   }
+
+  // 换了语言：状态栏和属性面板重新写一遍
+  onLanguageChange(() => {
+    if (active) refreshStatus();
+    panel.relabel();
+  });
 
   // ---------------- 鼠标 ----------------
   const ground = (e) => groundPointAt(e.clientX, e.clientY, cam.camera, canvas);

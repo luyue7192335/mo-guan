@@ -5,11 +5,15 @@
 //  别的模块想改界面（比如更新坐标），调用这里返回的函数。
 // ============================================================
 
+import { t, applyToPage, onLanguageChange } from './i18n.js';
+
 const $ = (sel) => document.querySelector(sel);
 const $$ = (sel) => [...document.querySelectorAll(sel)];
 
 // handlers：{ onMode(mode), onTool(tool), onView(view), onCam(cam), onAction(name) }
 export function createShell(handlers) {
+  applyToPage();
+
   // —— 按钮 → 回调 ——
   for (const btn of $$('[data-mode-btn]')) {
     btn.addEventListener('click', () => handlers.onMode(btn.dataset.modeBtn));
@@ -53,6 +57,13 @@ export function createShell(handlers) {
       btn.setAttribute('aria-pressed', String(key === value));
     }
   }
+
+  // 语言按钮上写的是"点了会变成什么"
+  const updateLanguageButton = () => {
+    $('#language-button').textContent = document.documentElement.lang === 'en' ? '中文' : 'EN';
+  };
+  updateLanguageButton();
+  onLanguageChange(updateLanguageButton);
 
   let toastTimer = null;
 
@@ -122,14 +133,14 @@ export function createShell(handlers) {
 
     setGalleryName(name) {
       $('#gallery-name').textContent = name;
-      document.title = `${name} · 数字美术馆`;
+      document.title = `${name} · ${t('app.title')}`;
     },
 
     // 保存按钮：有没保存的改动时亮起一个紫点
     setUnsaved(on) {
       const btn = $('#save-button');
       btn.classList.toggle('unsaved', on);
-      btn.title = on ? '有没保存的改动（Ctrl + S）' : '没有需要保存的改动';
+      btn.title = t(on ? 'save.unsaved' : 'save.clean');
     },
 
     // 弹出"选择文件"窗口，选好后调用 onFile(file)
@@ -175,7 +186,7 @@ export function createShell(handlers) {
     showDossier({ index, total, title, note }) {
       const pad = (n) => String(n).padStart(2, '0');
       $('#dossier-index').textContent = `WORK ${pad(index)} / ${pad(total)}`;
-      $('#dossier-title').textContent = title || '无题';
+      $('#dossier-title').textContent = title || t('untitled');
       $('#dossier-note').textContent = note || '';
       $('#dossier').hidden = false;
     },

@@ -9,6 +9,8 @@
 //  这里只管"图纸 ↔ 文字"，不碰界面；出问题时抛出中文错误，由 main.js 显示出来。
 // ============================================================
 
+import { t, localized } from '../ui/i18n.js';
+
 const STORAGE_KEY = 'digital-gallery:saved';
 const FORMAT = 'digital-gallery'; // 写在文件开头，导入时用来认出"这是我们的文件"
 const FORMAT_VERSION = 1;
@@ -31,10 +33,10 @@ function parse(text) {
   try {
     file = JSON.parse(text);
   } catch {
-    throw new Error('文件内容不完整或已损坏');
+    throw new Error(t('data.broken'));
   }
-  if (file?.format !== FORMAT) throw new Error('这不是数字美术馆导出的文件');
-  if (file.version !== FORMAT_VERSION) throw new Error('这个文件来自不同版本的数字美术馆，暂时读不了');
+  if (file?.format !== FORMAT) throw new Error(t('data.foreign'));
+  if (file.version !== FORMAT_VERSION) throw new Error(t('data.version'));
   return { gallery: checkGallery(file.gallery), savedAt: file.savedAt };
 }
 
@@ -42,7 +44,7 @@ function parse(text) {
 // 逐项检查，并且只抄下认识的字段。有一处不对就整份拒绝，不会读进来半个展厅
 function checkGallery(g) {
   const seen = new Set();
-  const fail = (what) => { throw new Error(`图纸数据有问题：${what}`); };
+  const fail = (what) => { throw new Error(t('data.bad', { what })); };
   const num = (v, what) => (Number.isFinite(v) ? v : fail(what));
   const size = (v, what) => (Number.isFinite(v) && v > 0 ? v : fail(what));
   const point = (p, what) => (Array.isArray(p) && p.length === 2
@@ -51,51 +53,60 @@ function checkGallery(g) {
   const text = (v) => (typeof v === 'string' ? v : '');
   const list = (v, what) => (Array.isArray(v) ? v : fail(what));
   const id = (v, prefix) => {
-    if (typeof v !== 'string' || !new RegExp(`^${prefix}_\\d+$`).test(v)) fail(`编号 ${v}`);
-    if (seen.has(v)) fail(`编号 ${v} 重复`);
+    if (typeof v !== 'string' || !new RegExp(`^${prefix}_\\d+$`).test(v)) fail(t('data.id', { id: v }));
+    if (seen.has(v)) fail(t('data.duplicate', { id: v }));
     seen.add(v);
     return v;
   };
 
-  if (!g || typeof g !== 'object') fail('没有图纸');
+  if (!g || typeof g !== 'object') fail(t('data.empty'));
 
-  const floors = list(g.floors, '地面列表').map((f) => ({
+  const floors = list(g.floors, t('data.floors')).map((f) => ({
     id: id(f?.id, 'f'),
-    x: num(f.x, `${f.id} 的位置`),
-    z: num(f.z, `${f.id} 的位置`),
-    width: size(f.width, `${f.id} 的宽`),
-    depth: size(f.depth, `${f.id} 的深`),
-    color: color(f.color, `${f.id} 的颜色`),
+    x: num(f.x, t('data.position', f)),
+    z: num(f.z, t('data.position', f)),
+    width: size(f.width, t('data.width', f)),
+    depth: size(f.depth, t('data.depth', f)),
+    color: color(f.color, t('data.color', f)),
     textureId: f.textureId ?? null,
     textureScale: f.textureScale ?? 1,
   }));
 
-  const walls = list(g.walls, '墙列表').map((w) => ({
+  const walls = list(g.walls, t('data.walls')).map((w) => ({
     id: id(w?.id, 'w'),
-    start: point(w.start, `${w.id} 的起点`),
-    end: point(w.end, `${w.id} 的终点`),
-    height: size(w.height, `${w.id} 的高度`),
-    thickness: size(w.thickness, `${w.id} 的厚度`),
-    color: color(w.color, `${w.id} 的颜色`),
+    start: point(w.start, t('data.start', w)),
+    end: point(w.end, t('data.end', w)),
+    height: size(w.height, t('data.height', w)),
+    thickness: size(w.thickness, t('data.thickness', w)),
+    color: color(w.color, t('data.color', w)),
   }));
 
   const wallIds = new Set(walls.map((w) => w.id));
-  const artworks = list(g.artworks, '作品列表').map((a) => ({
+  const artworks = list(g.artworks, t('data.artworks')).map((a) => ({
     id: id(a?.id, 'a'),
-    wallId: wallIds.has(a.wallId) ? a.wallId : fail(`${a.id} 挂的墙不存在`),
-    side: a.side === 1 || a.side === -1 ? a.side : fail(`${a.id} 的朝向`),
-    u: num(a.u, `${a.id} 的位置`),
-    v: num(a.v, `${a.id} 的位置`),
-    width: size(a.width, `${a.id} 的宽`),
-    height: size(a.height, `${a.id} 的高`),
+    wallId: wallIds.has(a.wallId) ? a.wallId : fail(t('data.noWall', a)),
+    side: a.side === 1 || a.side === -1 ? a.side : fail(t('data.side', a)),
+    u: num(a.u, t('data.position', a)),
+    v: num(a.v, t('data.position', a)),
+    width: size(a.width, t('data.width', a)),
+    height: size(a.height, t('data.height', a)),
     mediaId: text(a.mediaId),
     mediaType: a.mediaType === 'video' ? 'video' : 'image',
     frame: text(a.frame) || 'none',
     title: text(a.title),
+    titleEn: text(a.titleEn), // 英文标题、说明可以不填
     note: text(a.note),
+    noteEn: text(a.noteEn),
   }));
 
-  return { version: 1, name: text(g.name) || '未命名展厅', floors, walls, artworks };
+  return {
+    version: 1,
+    name: text(g.name) || '未命名展厅',
+    nameEn: text(g.nameEn),
+    floors,
+    walls,
+    artworks,
+  };
 }
 
 // ---------------- 存在浏览器里 ----------------
@@ -105,7 +116,7 @@ export function saveToBrowser(data) {
     localStorage.setItem(STORAGE_KEY, text);
   } catch {
     // 无痕窗口、浏览器禁止存储、空间满了
-    throw new Error('浏览器不让保存，请改用"导出文件"');
+    throw new Error(t('data.blocked'));
   }
 }
 
@@ -132,7 +143,7 @@ export function hasSavedGallery() {
 // 下载成 "展厅名-2026-12-30.gallery.json"，返回文件名
 export function exportToFile(data) {
   const blob = new Blob([serialize(data)], { type: 'application/json' });
-  const safeName = data.name.replace(/[\\/:*?"<>|]/g, '_'); // 这些符号 Windows 文件名里不能有
+  const safeName = localized(data, 'name').replace(/[\\/:*?"<>|]/g, '_'); // 这些符号 Windows 文件名里不能有
   const d = new Date();
   const pad = (n) => String(n).padStart(2, '0');
   const fileName = `${safeName}-${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}.gallery.json`;

@@ -2,7 +2,7 @@
 
 一个可以自己搭建的网页 3D 美术馆：在**建筑模式**里画地面、画墙，再切到**展览模式**走进去看。
 
-A browser-based 3D gallery you can build yourself: draw floors and walls in **Build** mode, then walk through the space in **Exhibit** mode. Vanilla JavaScript and Three.js, no build step.
+A browser-based 3D gallery you can build yourself: draw floors and walls in **Build** mode, then walk through the space in **Exhibit** mode. The interface is available in English and Chinese. Vanilla JavaScript and Three.js, no build step.
 
 **[▶ 在线体验 / Live demo](https://luyue7192335.github.io/mo-guan/)**（建议用电脑浏览器打开，点顶栏的「02 展览」走进展厅）
 
@@ -11,6 +11,14 @@ A browser-based 3D gallery you can build yourself: draw floors and walls in **Bu
 | 建筑模式 | 展览模式 · 俯瞰 |
 |---|---|
 | ![建筑模式：选中一面墙并修改尺寸](docs/build.jpg) | ![展览模式：从上方俯瞰展厅](docs/exhibit.jpg) |
+
+## 示例展厅
+
+打开就能逛的展厅有 24 × 16 m、26 面墙和 14 幅用代码画的作品。布局借了三座美术馆的思路：
+
+- **西侧，连贯展室**：三间房的门洞在一条直线上，尽头用一幅画收住视线，参考伦敦国家美术馆的圣斯伯里翼
+- **中央，自由墙板**：四片互不相连的墙错开摆放，不围成房间，参考密斯的巴塞罗那馆
+- **东侧，独立展盒**：小房间放在大空间里，四周都能走，参考金泽 21 世纪美术馆
 
 ## 功能
 
@@ -29,6 +37,9 @@ A browser-based 3D gallery you can build yourself: draw floors and walls in **Bu
 - 展厅保存在浏览器本地，也可以导出成文件，再导入到别的电脑
 - 导入时逐项检查，损坏的文件会整份拒绝，不影响正在画的展厅
 
+**中英文**
+- 顶栏一键切换，第一次打开时按浏览器语言选择；作品标题和说明也有两种语言
+
 **接下来**：上传自己的图片和视频并挂上墙（现在墙上是用代码画的示例作品）、撤销 / 重做。
 
 ## 操作
@@ -45,18 +56,20 @@ A browser-based 3D gallery you can build yourself: draw floors and walls in **Bu
 - **原生 JavaScript（ES Modules）+ Three.js 0.160**：不用框架，也不需要打包，浏览器直接运行源码
 - **数据驱动**：整个展厅是一份 JSON。所有操作只修改这份数据，3D 场景再按数据重建，每帧最多重建一次。保存、导出和属性面板用的都是同一份数据
 - **地面倒影**：用镜像相机渲染一次场景，在着色器里多点采样变模糊，按视角调整强弱，并用模板缓冲（stencil）限制在地面范围内
+- **很多灯也不卡**：每幅画一盏射灯，再加 8 盏平行光。改写了 Three.js 着色器里的灯光循环，跳过照不到当前像素的灯。画面逐像素对比一致，漫步时每帧的显卡耗时从 18.6 ms 降到 12.6 ms（AMD 780M 核显，1440 × 900）
 - **灯光**：用接近水平的平行光照亮墙面，地面保持暗，主要靠倒影和射灯发亮
 
 ```
 src/
 ├── main.js      入口、建筑 / 展览模式切换
 ├── state.js     展厅数据，所有修改都经过这里
+├── demoGallery.js  示例展厅的图纸
 ├── config.js    可调参数：尺寸、手感、颜色、灯光
 ├── scene/       按数据生成地面、墙、作品、灯光、倒影
 ├── editor/      建筑模式：相机、吸附、工具、属性面板
 ├── viewer/      展览模式：俯瞰、漫步、碰撞、镜头飞行
 ├── storage/     保存、导出、导入
-└── ui/          按钮、状态栏、罗盘等界面
+└── ui/          按钮、状态栏、罗盘等界面，中英文字典
 ```
 
 ## 本地运行

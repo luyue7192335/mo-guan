@@ -204,6 +204,13 @@ button { font: inherit; color: inherit; }
 .mode-switch button[aria-pressed="true"] .idx { color: var(--signal); }
 .mode-switch button[aria-pressed="true"]::after { transform: scaleX(1); }
 
+/* 英文界面里，中文旁边那些英文小标签就重复了，藏起来 */
+html[lang="en"] .micro { display: none; }
+
+/* 顶栏右边：统计数字 + 语言按钮 */
+.topbar-right { display: flex; justify-content: flex-end; align-items: center; min-width: 0; padding-right: 16px; }
+#language-button { flex: none; min-width: 48px; }
+
 /* 统计数字 */
 .stats {
   display: flex;
@@ -669,7 +676,9 @@ html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) +
 /* ===================== 窄屏（手机竖屏等） ===================== */
 @media (max-width: 760px) {
   :root { --topbar-h: 56px; --gap: 10px; }
-  .topbar { grid-template-columns: 1fr auto; }
+  .topbar { grid-template-columns: 1fr auto auto; }
+  .topbar-right { padding: 0 8px; }
+  #language-button { min-width: 0; }
   .stats { display: none; }
   .brand { padding: 0 12px; }
   .brand { gap: 10px; }

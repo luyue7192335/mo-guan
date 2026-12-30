@@ -5,6 +5,7 @@
 // ============================================================
 
 import * as THREE from 'three';
+import './scene/skipUnlit.js'; // 要在建材质之前：让照不到的灯不参与计算
 import { CONFIG } from './config.js';
 import {
   state, loadInitialData, onChange, loadBlankGallery, loadDemoGallery,
@@ -18,6 +19,7 @@ import { buildWorld, disposeWorld } from './scene/world.js';
 import { createViewer, computeBounds } from './viewer/viewer.js';
 import { createEditor } from './editor/editor.js';
 import { createShell, isTyping } from './ui/shell.js';
+import { t, localized, toggleLanguage, onLanguageChange } from './ui/i18n.js';
 
 // ---------------- 画布与渲染器 ----------------
 const stage = document.getElementById('stage');
@@ -75,7 +77,7 @@ let worldDirty = false;
 onChange((data) => {
   worldDirty = true;
   shell.setStats(data);
-  shell.setGalleryName(data.name);
+  shell.setGalleryName(localized(data, 'name'));
   shell.setUnsaved(hasUnsavedChanges());
 });
 
@@ -89,8 +91,13 @@ const shell = createShell({
   onCam: (c) => editor.setCamView(c),
   onAction: handleAction,
 });
-shell.setGalleryName(state.data.name);
+shell.setGalleryName(localized(state.data, 'name'));
 shell.setStats(state.data);
+shell.setUnsaved(false);
+onLanguageChange(() => {
+  shell.setGalleryName(localized(state.data, 'name'));
+  shell.setUnsaved(hasUnsavedChanges());
+});
 
 const editor = createEditor({
   canvas,
@@ -143,15 +150,16 @@ function handleAction(name) {
     case 'next-work': viewer.nextArtwork(); break;
     case 'ortho': editor.toggleOrtho(); break;
     case 'end-wall': editor.finishWall(); break;
+    case 'language': toggleLanguage(); break;
     case 'save': saveGallery(); break;
     case 'export': exportGallery(); break;
     case 'import': shell.chooseFile(importGallery); break;
     case 'open-saved': openSaved(); break;
     case 'new-gallery':
-      if (confirmDiscard('新建一个空白展厅？')) switchGallery(loadBlankGallery);
+      if (confirmDiscard(t('ask.new'))) switchGallery(loadBlankGallery);
       break;
     case 'load-demo':
-      if (confirmDiscard('打开示例展厅？')) switchGallery(loadDemoGallery);
+      if (confirmDiscard(t('ask.demo'))) switchGallery(loadDemoGallery);
       break;
     default: break;
   }
@@ -161,25 +169,25 @@ function handleAction(name) {
 function saveGallery() {
   commitTyping();
   if (!isSavedGallery && hasSavedGallery()
-    && !window.confirm('浏览器里只能保存一个展厅。\n继续保存，会盖掉之前保存的那个展厅。\n\n想两个都留着，就先取消，用"导出文件"保存现在这个。')) return;
+    && !window.confirm(t('save.overwrite'))) return;
   try {
     saveToBrowser(state.data);
   } catch (err) {
-    shell.toast(`没有保存成功：${err.message}`);
+    shell.toast(t('save.failed', { reason: err.message }));
     return;
   }
   isSavedGallery = true;
   markSaved();
   shell.setUnsaved(false);
-  shell.toast('已保存，下次打开还在');
+  shell.toast(t('save.done'));
 }
 
 function exportGallery() {
   commitTyping();
   try {
-    shell.toast(`已导出：${exportToFile(state.data)}`);
+    shell.toast(t('export.done', { file: exportToFile(state.data) }));
   } catch (err) {
-    shell.toast(`没有导出成功：${err.message}`);
+    shell.toast(t('export.failed', { reason: err.message }));
   }
 }
 
@@ -188,13 +196,13 @@ async function importGallery(file) {
   try {
     result = await readFromFile(file);
   } catch (err) {
-    shell.toast(`没有导入：${err.message}`);
+    shell.toast(t('import.failed', { reason: err.message }));
     return; // 现在画的东西原样不动
   }
-  if (!confirmDiscard(`导入「${result.gallery.name}」？`)) return;
+  if (!confirmDiscard(t('ask.import', { name: localized(result.gallery, 'name') }))) return;
   // 导入的展厅只在屏幕上，还没存进浏览器，所以算"未保存"
   switchGallery(() => replaceData(result.gallery), { unsaved: true });
-  shell.toast('已导入。想下次打开还在，记得点保存');
+  shell.toast(t('import.done'));
 }
 
 function openSaved() {
@@ -202,14 +210,14 @@ function openSaved() {
   try {
     result = readFromBrowser();
   } catch (err) {
-    shell.toast(`读不出来：${err.message}`);
+    shell.toast(t('open.failed', { reason: err.message }));
     return;
   }
   if (!result) {
-    shell.toast('还没有保存过展厅');
+    shell.toast(t('save.none'));
     return;
   }
-  if (!confirmDiscard('回到上次保存的样子？')) return;
+  if (!confirmDiscard(t('ask.saved'))) return;
   switchGallery(() => replaceData(result.gallery), { isSaved: true });
 }
 
@@ -217,7 +225,7 @@ function openSaved() {
 function confirmDiscard(question) {
   commitTyping();
   return !hasUnsavedChanges()
-    || window.confirm(`${question}\n\n现在这个展厅有没保存的改动，会丢掉。`);
+    || window.confirm(t('ask.discard', { question }));
 }
 
 function switchGallery(load, { unsaved = false, isSaved = false } = {}) {
@@ -266,7 +274,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
 setMode(CONFIG.startMode);
-if (startupError) shell.toast(`上次保存的展厅读不出来（${startupError.message}），先打开示例`);
+if (startupError) shell.toast(t('open.broken', { reason: startupError.message }));
 
 // ---------------- 主循环：每帧更新相机，然后画一帧 ----------------
 const clock = new THREE.Clock();
@@ -280,6 +288,7 @@ renderer.setAnimationLoop(() => {
     camera = editor.camera;
   } else {
     viewer.update(dt);
+    lighting.setViewHeight(perspCamera.position.y);
   }
   // 指北针：平面图永远北朝上；其他时候按相机朝向转
   if (camera === orthoCamera) {

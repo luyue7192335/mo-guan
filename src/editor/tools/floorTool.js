@@ -5,6 +5,7 @@
 
 import { addFloor } from '../../state.js';
 import { snapPoint } from '../snapping.js';
+import { t } from '../../ui/i18n.js';
 
 const MIN_SIZE = 1; // 米
 
@@ -33,7 +34,7 @@ export function createFloorTool(ctx) {
 
   return {
     name: 'floor',
-    hint: '<b>左键拖</b> 画矩形地面 · <b>Esc</b> 取消 · <b>右键 / 中键拖</b> 移动视角',
+    get hint() { return t('floor.hint'); },
 
     onPointerDown(raw) {
       if (!raw) return;
@@ -62,7 +63,7 @@ export function createFloorTool(ctx) {
       cancel();
       if (rect.width < MIN_SIZE || rect.depth < MIN_SIZE) {
         // 只是点了一下就不提示了；拖了一点点才提示
-        if (rect.width > 0 || rect.depth > 0) ctx.toast('地面至少 1 × 1 米');
+        if (rect.width > 0 || rect.depth > 0) ctx.toast(t('floor.small'));
         return;
       }
       addFloor(rect);

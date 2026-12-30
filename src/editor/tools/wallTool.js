@@ -10,6 +10,7 @@
 
 import { addWall } from '../../state.js';
 import { snapPoint } from '../snapping.js';
+import { t } from '../../ui/i18n.js';
 
 const MIN_LENGTH = 0.1; // 米：比这短的墙当成手抖
 
@@ -60,9 +61,7 @@ export function createWallTool(ctx) {
   return {
     name: 'wall',
     get hint() {
-      return anchor
-        ? '<b>左键点</b> 下一个点 · <b>右键 / 双击 / Esc</b> 结束 · <b>Shift</b> 临时正交'
-        : '<b>左键点</b> 墙的起点 · <b>Shift</b> 临时正交 · <b>中键拖</b> 移动视角';
+      return t(anchor ? 'wall.hint.drawing' : 'wall.hint');
     },
     get drawing() { return anchor !== null; },
 
