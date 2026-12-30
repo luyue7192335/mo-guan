@@ -31,7 +31,9 @@
       <span class="brand-mark" aria-hidden="true"></span>
       <div class="brand-text">
         <p class="kicker">DIGITAL GALLERY</p>
-        <h1 id="gallery-name">莫馆</h1>
+        <!-- 点名字就能改（只在建筑模式） -->
+        <h1><button type="button" class="name-btn" id="gallery-name" data-action="rename" data-i18n-title="rename">莫馆</button></h1>
+        <input class="name-input" id="gallery-name-input" maxlength="60" spellcheck="false" data-i18n-label="rename" hidden>
       </div>
 
       <!-- 整份图纸的操作：保存单独放外面，其他的收进"图纸"菜单 -->

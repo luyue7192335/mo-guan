@@ -13,6 +13,7 @@
 
 const TEXT = {
   'app.title': ['莫馆', 'Mo Guan'],
+  rename: ['点击改名', 'Click to rename'],
   'language.switch': ['Switch to English', '切换到中文'],
 
   // —— 顶栏 ——
@@ -227,6 +228,8 @@ export function toggleLanguage() {
   applyToPage();
   for (const fn of listeners) fn();
 }
+
+export const isEnglish = () => language === 'en';
 
 // ---------------- 取文字 ----------------
 export function t(key, params = {}) {

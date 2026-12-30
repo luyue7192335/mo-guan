@@ -19,9 +19,12 @@ function wall(id, start, end) {
   };
 }
 
+// 程序自带的名字：[中文, 英文]
+const DEFAULT_NAMES = [['未命名展厅', 'Untitled gallery'], ['示例展厅', 'Demo gallery']];
+
 // 空白展厅：什么都没有，从零开始画
 function createBlankGallery() {
-  return { version: 1, name: '未命名展厅', nameEn: 'Untitled gallery', floors: [], walls: [], artworks: [] };
+  return { version: 1, name: DEFAULT_NAMES[0][0], nameEn: DEFAULT_NAMES[0][1], floors: [], walls: [], artworks: [] };
 }
 
 export const state = {
@@ -70,6 +73,21 @@ export const hasUnsavedChanges = () => state.revision !== state.savedRevision;
 // revision：保存的是哪一次修改时的样子（保存图片要花点时间，期间可能又改了）
 export function markSaved(revision = state.revision) {
   state.savedRevision = revision;
+}
+
+// ---------------- 展厅名字 ----------------
+// 改的是当前界面语言的名字。另一种语言如果还是程序自带的名字，就跟着一起换，
+// 不然中文叫"莫馆"、英文界面还显示 "Untitled gallery"
+export function renameGallery(name, english) {
+  const { data } = state;
+  if (english) {
+    data.nameEn = name;
+    if (DEFAULT_NAMES.some(([zh]) => zh === data.name)) data.name = name;
+  } else {
+    data.name = name;
+    if (DEFAULT_NAMES.some(([, en]) => en === data.nameEn)) data.nameEn = ''; // 空着就显示中文名
+  }
+  emitChange();
 }
 
 // ---------------- 添加东西 ----------------

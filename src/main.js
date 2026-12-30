@@ -9,7 +9,7 @@ import './scene/skipUnlit.js'; // 要在建材质之前：让照不到的灯不�
 import { CONFIG } from './config.js';
 import {
   state, loadInitialData, onChange, loadBlankGallery, loadDemoGallery,
-  replaceData, hasUnsavedChanges, markSaved,
+  replaceData, hasUnsavedChanges, markSaved, renameGallery,
 } from './state.js';
 import {
   saveToBrowser, readFromBrowser, hasSavedGallery, exportToFile, readFromFile,
@@ -19,7 +19,7 @@ import { buildWorld, disposeWorld } from './scene/world.js';
 import { createViewer, computeBounds } from './viewer/viewer.js';
 import { createEditor } from './editor/editor.js';
 import { createShell, isTyping } from './ui/shell.js';
-import { t, localized, toggleLanguage, onLanguageChange } from './ui/i18n.js';
+import { t, localized, isEnglish, toggleLanguage, onLanguageChange } from './ui/i18n.js';
 
 // ---------------- 画布与渲染器 ----------------
 const stage = document.getElementById('stage');
@@ -152,12 +152,16 @@ function handleAction(name) {
     case 'end-wall': editor.finishWall(); break;
     case 'choose-images': editor.chooseImages(); break;
     case 'language': toggleLanguage(); break;
+    case 'rename': editGalleryName(); break;
     case 'save': saveGallery(); break;
     case 'export': exportGallery(); break;
     case 'import': shell.chooseFile(importGallery); break;
     case 'open-saved': openSaved(); break;
     case 'new-gallery':
-      if (confirmDiscard(t('ask.new'))) switchGallery(loadBlankGallery);
+      if (confirmDiscard(t('ask.new'))) {
+        switchGallery(loadBlankGallery);
+        editGalleryName(); // 新展厅先起个名
+      }
       break;
     case 'load-demo':
       if (confirmDiscard(t('ask.demo'))) switchGallery(loadDemoGallery);
@@ -223,6 +227,11 @@ function openSaved() {
   }
   if (!confirmDiscard(t('ask.saved'))) return;
   switchGallery(() => replaceData(result.gallery), { isSaved: true });
+}
+
+function editGalleryName() {
+  if (mode !== 'build') return; // 展览模式是给人看的，不能改
+  shell.editName(localized(state.data, 'name'), (name) => renameGallery(name, isEnglish()));
 }
 
 // 换掉整份图纸之前：有没保存的改动才问

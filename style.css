@@ -103,6 +103,35 @@ button { font: inherit; color: inherit; }
   text-overflow: ellipsis;
 }
 
+/* 展厅名字：看起来是标题，鼠标移上去出现虚线，点了变成输入框 */
+.name-btn {
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed transparent;
+  font: inherit;
+  letter-spacing: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  cursor: text;
+}
+.name-btn:hover { border-bottom-color: var(--signal); }
+html[data-mode="exhibit"] .name-btn { pointer-events: none; }
+.name-input {
+  width: 180px;
+  max-width: 100%;
+  margin-top: 2px;
+  padding: 0 6px;
+  height: 24px;
+  background: var(--ink-2);
+  border: 1px solid var(--signal);
+  color: var(--paper);
+  font: 600 15px var(--font-cjk);
+}
+.name-input:focus { outline: none; }
+
 /* 保存按钮 + "图纸"菜单 */
 .file-actions { display: flex; gap: 6px; flex: none; }
 .file-menu-wrap { position: relative; }

@@ -170,6 +170,7 @@ export function createPanel({ getData, onDeselect, onReplaceImage, toast }) {
       // 改完（按回车或点别处）才生效；颜色是选好就生效
       input.addEventListener('change', () => apply(field, input));
       input.addEventListener('keydown', (e) => {
+        if (e.isComposing) return; // 中文输入法正在选字，这个回车不算
         if (e.key === 'Enter' && field.type !== 'note') input.blur(); // 说明里回车是换行
         // ↑ ↓ 微调
         if (!field.type && (e.key === 'ArrowUp' || e.key === 'ArrowDown')) {

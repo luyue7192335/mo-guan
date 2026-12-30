@@ -137,6 +137,29 @@ export function createShell(handlers) {
       document.title = name === app ? app : `${name} · ${app}`;
     },
 
+    // 把顶栏的名字变成输入框。回车或点别处 = 改好了；Esc、清空 = 不改
+    editName(current, onDone) {
+      const label = $('#gallery-name');
+      const input = $('#gallery-name-input');
+      label.hidden = true;
+      input.hidden = false;
+      input.value = current;
+      input.focus();
+      input.select();
+      input.onkeydown = (e) => {
+        if (e.isComposing) return; // 中文输入法正在选字，这个回车不算
+        if (e.key === 'Escape') input.value = current;
+        if (e.key === 'Enter' || e.key === 'Escape') input.blur();
+      };
+      input.onblur = () => {
+        input.onblur = null;
+        input.hidden = true;
+        label.hidden = false;
+        const name = input.value.trim();
+        if (name && name !== current) onDone(name);
+      };
+    },
+
     // 保存按钮：有没保存的改动时亮起一个紫点
     setUnsaved(on) {
       const btn = $('#save-button');
