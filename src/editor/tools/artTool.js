@@ -3,7 +3,9 @@
 //
 //  选好的图片排成一队（queue）。鼠标移到墙上，队首那张出现半透明的预览，
 //  点一下就挂上，轮到下一张。全部挂完后自动换回选择工具，并选中最后挂的那幅，
-//  这样右侧属性面板直接打开，可以接着填标题、改大小。
+//  这样右侧属性面板直接打开，可以接着改大小、画框。
+//
+//  没有图片在排队时，点已经挂着的画 = 选中它来修改；点墙 = 打开选图片的窗口。
 // ============================================================
 
 import { CONFIG } from '../../config.js';
@@ -54,8 +56,10 @@ export function createArtTool(ctx) {
     showQueue,
 
     onPointerDown(raw, e) {
-      if (!queue.length) { // 还没选图片：直接打开选择窗口
-        ctx.chooseImages();
+      if (!queue.length) {
+        const target = ctx.pick(e);
+        if (target?.kind === 'artwork') ctx.editArtwork(target.id);
+        else if (target?.kind === 'wall') ctx.chooseImages();
         return;
       }
       const art = candidate(e);
@@ -64,10 +68,17 @@ export function createArtTool(ctx) {
       const added = addArtwork(art);
       ctx.overlay.hideArtwork();
       showQueue();
-      if (!queue.length) ctx.finishHanging(added);
+      if (!queue.length) ctx.editArtwork(added.id);
     },
 
     onPointerMove(raw, e) {
+      if (!queue.length) {
+        const target = ctx.pick(e);
+        ctx.setHover(target?.kind === 'artwork' ? target : null);
+        ctx.setCursor(target?.kind === 'artwork' ? 'pointer' : 'crosshair');
+        return;
+      }
+      ctx.setHover(null);
       const art = candidate(e);
       if (art) ctx.overlay.showArtwork(art, findWall(ctx.getData(), art.wallId));
       else ctx.overlay.hideArtwork();

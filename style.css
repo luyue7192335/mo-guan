@@ -629,6 +629,7 @@ html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) +
   line-height: 1.2;
   letter-spacing: 0.02em;
 }
+.dossier h2:empty { display: none; }
 .dossier-note { margin: 10px 0 0; color: var(--muted); line-height: 1.7; white-space: pre-wrap; }
 .dossier-note:empty { display: none; }
 .dossier-actions {

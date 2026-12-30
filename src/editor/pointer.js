@@ -30,6 +30,7 @@ export function groundPointAt(clientX, clientY, camera, canvas) {
 //  三步，先到先得：
 //  1. 从相机射一条线，先碰到哪面墙（透视里墙是立体的，这样最准）
 //     先碰到墙上的画 → 就是这幅画
+//     没点中画，但旁边 10 像素以内有画 → 也算点中（侧着看的画只有几个像素宽，很难点准）
 //     平面图是从正上方看，墙和画都只是细线，这一步跳过
 //  2. 鼠标在地面上的位置离某面墙的中线够近（约 8 个屏幕像素）→ 这面墙
 //     （平面图里墙只是一条细线，很难正好点中，所以放宽一点）
@@ -42,6 +43,11 @@ export function pickBuildObject(clientX, clientY, { camera, canvas, world, data,
   // 1. 射线碰到的墙
   if (!planView) {
     const owner = firstOwner(world);
+    if (owner?.kind !== 'artwork') {
+      const near = artworkNearby(clientX, clientY, camera, canvas, world);
+      if (near) return near;
+      aim(clientX, clientY, camera, canvas); // 找旁边时射线挪走了，转回来
+    }
     // 先碰到的是地面：墙如果在后面，被挡住了，不算
     if (owner && owner.kind !== 'floor') return { kind: owner.kind, id: owner.id };
   }
@@ -92,6 +98,19 @@ export function wallPointAt(clientX, clientY, { camera, canvas, world, data, met
   if (!wall) return null;
   const { u, side } = alongWall(owner.point, wall);
   return { wallId: wall.id, u, side, v: owner.point.y };
+}
+
+// 在鼠标周围由近到远试一圈点，看有没有画。被墙挡住的画碰不到，所以不会隔墙选中
+function artworkNearby(clientX, clientY, camera, canvas, world) {
+  for (const radius of [5, 10]) {
+    for (let i = 0; i < 8; i++) {
+      const angle = (i / 8) * Math.PI * 2;
+      aim(clientX + Math.cos(angle) * radius, clientY + Math.sin(angle) * radius, camera, canvas);
+      const owner = firstOwner(world);
+      if (owner?.kind === 'artwork') return { kind: 'artwork', id: owner.id };
+    }
+  }
+  return null;
 }
 
 // 射线最先碰到的墙 / 地面 / 作品：{ kind, id, point }

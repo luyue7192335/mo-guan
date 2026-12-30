@@ -96,12 +96,23 @@ export function createOverlay(scene) {
   }
 
   // —— 作品：选中时的紫色线框；挂画时跟着鼠标的半透明预览 ——
-  const artOutline = new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.PlaneGeometry(1, 1)), outlineMaterial);
+  //    线框用四条窄长方形拼，因为 WebGL 的线只能画 1 像素粗，在小画上看不清
+  const makeFrame = (color) => {
+    const frame = new THREE.Group();
+    for (let i = 0; i < 4; i++) {
+      const bar = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), topMaterial({ color, side: THREE.DoubleSide }));
+      bar.renderOrder = 1003;
+      frame.add(bar);
+    }
+    return frame;
+  };
+  const artOutline = makeFrame(PURPLE);    // 选中
+  const artHover = makeFrame('#d3b0ff');   // 鼠标移上去：浅一点，表示"可以点"
   const artPreview = new THREE.Mesh(
     new THREE.PlaneGeometry(1, 1),
     topMaterial({ opacity: 0.8, side: THREE.DoubleSide }),
   );
-  for (const obj of [artOutline, artPreview]) {
+  for (const obj of [artOutline, artHover, artPreview]) {
     obj.renderOrder = 1003;
     obj.visible = false;
     group.add(obj);
@@ -116,6 +127,23 @@ export function createOverlay(scene) {
     obj.rotation.y = Math.atan2(facing.x, facing.z);
     obj.scale.set(art.width + margin, art.height + margin, 1);
     obj.visible = true;
+  }
+
+  // 围着画摆一圈线框；thickness：线多粗（米）
+  function placeFrame(frame, target, data, thickness) {
+    const a = target?.kind === 'artwork' && data.artworks.find((x) => x.id === target.id);
+    const w = a && data.walls.find((x) => x.id === a.wallId);
+    frame.visible = !!w;
+    if (!w) return;
+    placeOnWall(frame, a, w, 0);
+    frame.scale.set(1, 1, 1);
+    const x = (a.width + thickness) / 2;
+    const y = (a.height + thickness) / 2;
+    const [top, bottom, left, right] = frame.children;
+    top.position.y = y; bottom.position.y = -y;
+    left.position.x = -x; right.position.x = x;
+    for (const bar of [top, bottom]) bar.scale.set(a.width + thickness * 2, thickness, 1);
+    for (const bar of [left, right]) bar.scale.set(thickness, a.height, 1);
   }
 
   // 墙和画的辅助线：图纸变了才重新摆（revision 是 state.js 的修改计数）
@@ -189,9 +217,9 @@ export function createOverlay(scene) {
 
     // 每帧调用：摆好平面图辅助线和选中高亮
     //   data、revision：当前图纸和它的修改计数
-    //   selection：{ kind, id } 或 null
+    //   selection：{ kind, id } 或 null；hover：鼠标正指着的，格式一样
     //   planView：是不是平面图（辅助线只在平面图里显示）
-    update({ data, revision, selection, planView, metersPerPixel }) {
+    update({ data, revision, selection, hover, planView, metersPerPixel }) {
       syncAids(data, revision);
       aidGroup.visible = planView;
       for (const m of aidGroup.children) {
@@ -210,12 +238,10 @@ export function createOverlay(scene) {
 
       wallOutline.visible = false;
       floorOutline.visible = false;
-      artOutline.visible = false;
-      if (selection?.kind === 'artwork' && !planView) {
-        const a = data.artworks.find((x) => x.id === selection.id);
-        const w = a && data.walls.find((x) => x.id === a.wallId);
-        if (w) placeOnWall(artOutline, a, w, 0.08);
-      } else if (selection?.kind === 'wall') {
+      placeFrame(artOutline, planView ? null : selection, data, Math.max(3 * metersPerPixel, 0.03));
+      const hovering = hover && hover.id !== selection?.id && !planView;
+      placeFrame(artHover, hovering ? hover : null, data, Math.max(2 * metersPerPixel, 0.02));
+      if (selection?.kind === 'wall') {
         const w = data.walls.find((x) => x.id === selection.id);
         if (w) {
           const dx = w.end[0] - w.start[0];
@@ -245,6 +271,7 @@ export function createOverlay(scene) {
       wallOutline.visible = false;
       floorOutline.visible = false;
       artOutline.visible = false;
+      artHover.visible = false;
       artPreview.visible = false;
     },
   };

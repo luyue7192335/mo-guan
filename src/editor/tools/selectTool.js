@@ -50,7 +50,9 @@ export function createSelectTool(ctx) {
   function onPointerMove(raw, e) {
     if (!gesture) {
       // 没按着：鼠标移到可选的东西上变成小手
-      ctx.setCursor(e && ctx.pick(e) ? 'pointer' : 'default');
+      const target = e && ctx.pick(e);
+      ctx.setHover(target);
+      ctx.setCursor(target ? 'pointer' : 'default');
       return;
     }
     if (gesture.kind === 'pan') {

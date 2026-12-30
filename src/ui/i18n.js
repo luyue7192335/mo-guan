@@ -14,7 +14,6 @@
 const TEXT = {
   'app.title': ['莫馆', 'Mo Guan'],
   'language.switch': ['Switch to English', '切换到中文'],
-  untitled: ['无题', 'Untitled'],
 
   // —— 顶栏 ——
   mode: ['模式', 'Mode'],
@@ -93,9 +92,9 @@ const TEXT = {
   select: ['选择', 'Select'],
   artwork: ['作品', 'Artwork'],
   'art.choose': ['选择图片', 'Choose images'],
-  'art.empty': ['可以一次选多张，选好后逐张点到墙上', 'Pick one or more, then click a wall to hang each'],
+  'art.empty': ['挂新的：先选图片，再点墙 · 改已有的：直接点那幅画', 'New: choose images, then click a wall · Edit: click a work'],
   'art.queue': ['还有 {n} 张没挂 · 点墙面挂上这一张', '{n} left · click a wall to hang this one'],
-  'art.hint': ['先点 <b>选择图片</b>', '<b>Choose images</b> first'],
+  'art.hint': ['<b>点画</b> 修改它 · <b>选择图片</b> 挂新的', '<b>Click a work</b> to edit it · <b>Choose images</b> to hang new ones'],
   'art.hint.hang': [
     '<b>点墙面</b> 挂上 · <b>Esc</b> 不挂了 · <b>右键拖</b> 转到墙的另一面',
     '<b>Click a wall</b> to hang · <b>Esc</b> stop · <b>Right drag</b> to see other walls',

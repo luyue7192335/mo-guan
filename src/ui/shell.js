@@ -205,7 +205,7 @@ export function createShell(handlers) {
     showDossier({ index, total, title, note }) {
       const pad = (n) => String(n).padStart(2, '0');
       $('#dossier-index').textContent = `WORK ${pad(index)} / ${pad(total)}`;
-      $('#dossier-title').textContent = title || t('untitled');
+      $('#dossier-title').textContent = title || ''; // 没有标题就空着，不替作者起名
       $('#dossier-note').textContent = note || '';
       $('#dossier').hidden = false;
     },

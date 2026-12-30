@@ -37,6 +37,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   let lastRaw = null;        // 鼠标最近一次在地面上的原始位置
   let drag = null;           // 相机拖动（右键/中键）：{ kind, button, startX, startY, moved }
   let selection = null;      // 选中了谁：{ kind: 'wall' | 'floor' | 'artwork', id } 或 null
+  let hover = null;          // 鼠标正指着谁（还没点）
   let seenRevision = -1;     // 上次看到的图纸修改计数（图纸变了就刷新面板）
 
   const panel = createPanel({
@@ -68,16 +69,17 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
     pan: (dx, dy) => { cam.pan(dx, dy); cam.apply(); },
     setCursor: (c) => { canvas.style.cursor = c; },
     select: (sel) => select(sel),
+    setHover: (sel) => { hover = sel; },
     // 鼠标点中了哪面墙 / 哪块地面
     pick: (e) => pickBuildObject(e.clientX, e.clientY, view3d()),
     // 鼠标指着墙上哪一点（挂画、拖画用）
     wallPoint: (e) => wallPointAt(e.clientX, e.clientY, view3d()),
     chooseImages: () => chooseImages(),
     showArtQueue: (count, thumb) => shell.setArtQueue(count, thumb),
-    // 最后一张也挂好了：换回选择工具，选中它，接着填标题
-    finishHanging(art) {
+    // 换回选择工具，选中这幅画，直接打开属性面板
+    editArtwork(id) {
       setTool('select');
-      select({ kind: 'artwork', id: art.id });
+      select({ kind: 'artwork', id });
     },
     // 尺寸标注：在 3D 里某一点（地面上）旁边显示一行字；warn = 红字（比如太小）
     showMeasure(text, point, warn = false) {
@@ -122,6 +124,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   function deactivate() {
     active = false;
     drag = null;
+    hover = null;
     currentTool().deactivate();
     select(null);
     overlay.hideAll();
@@ -143,6 +146,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
       data,
       revision: state.revision,
       selection,
+      hover,
       planView: cam.view === 'plan',
       metersPerPixel: cam.metersPerPixel(),
     });
@@ -178,6 +182,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
   function setTool(name) {
     if (!TOOLS.includes(name)) return;
     currentTool().deactivate();
+    hover = null;
     if (name !== 'select') select(null); // 换去画东西时，取消选择
     toolName = name;
     shell.setTool(name);
@@ -269,6 +274,7 @@ export function createEditor({ canvas, scene, perspCamera, orthoCamera, shell, g
 
   // 鼠标离开画布：藏起光标圆环
   canvas.addEventListener('pointerleave', () => {
+    hover = null;
     if (active && !drag) overlay.hideCursor();
   });
 
