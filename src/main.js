@@ -8,7 +8,11 @@ import * as THREE from 'three';
 import { CONFIG } from './config.js';
 import {
   state, loadInitialData, onChange, loadBlankGallery, loadDemoGallery,
+  replaceData, hasUnsavedChanges, markSaved,
 } from './state.js';
+import {
+  saveToBrowser, readFromBrowser, hasSavedGallery, exportToFile, readFromFile,
+} from './storage/io.js';
 import { createLighting, createGrid } from './scene/lighting.js';
 import { buildWorld, disposeWorld } from './scene/world.js';
 import { createViewer, computeBounds } from './viewer/viewer.js';
@@ -41,7 +45,17 @@ perspCamera.layers.enable(1);
 orthoCamera.layers.enable(1);
 
 // ---------------- 按图纸施工 ----------------
-loadInitialData();
+// 有上次保存的就读上次保存的；存的内容坏了就先用示例展厅，界面好了再提示
+let startupError = null;
+let saved = null;
+try {
+  saved = readFromBrowser();
+} catch (err) {
+  startupError = err;
+}
+loadInitialData(saved?.gallery);
+// 屏幕上的展厅是不是"保存的那一份"。不是的话，点保存会盖掉另一个展厅，要先问一句
+let isSavedGallery = saved !== null;
 let world = buildWorld(state.data);
 scene.add(world.root);
 
@@ -62,6 +76,7 @@ onChange((data) => {
   worldDirty = true;
   shell.setStats(data);
   shell.setGalleryName(data.name);
+  shell.setUnsaved(hasUnsavedChanges());
 });
 
 // ---------------- 界面 + 两个模式 ----------------
@@ -128,20 +143,101 @@ function handleAction(name) {
     case 'next-work': viewer.nextArtwork(); break;
     case 'ortho': editor.toggleOrtho(); break;
     case 'end-wall': editor.finishWall(); break;
-    case 'new-gallery': replaceGallery(loadBlankGallery, '新建一个空白展厅？'); break;
-    case 'load-demo': replaceGallery(loadDemoGallery, '换回示例展厅？'); break;
+    case 'save': saveGallery(); break;
+    case 'export': exportGallery(); break;
+    case 'import': shell.chooseFile(importGallery); break;
+    case 'open-saved': openSaved(); break;
+    case 'new-gallery':
+      if (confirmDiscard('新建一个空白展厅？')) switchGallery(loadBlankGallery);
+      break;
+    case 'load-demo':
+      if (confirmDiscard('打开示例展厅？')) switchGallery(loadDemoGallery);
+      break;
     default: break;
   }
 }
 
-// 新建 / 示例：会丢掉当前画的东西（M4 之前还没有保存），所以先问一句
-function replaceGallery(load, question) {
-  const hasContent = state.data.floors.length || state.data.walls.length;
-  if (hasContent && !window.confirm(`${question}\n当前画的东西会被清掉（还没有保存功能）。`)) return;
+// ---------------- 保存 / 导出 / 导入 ----------------
+function saveGallery() {
+  commitTyping();
+  if (!isSavedGallery && hasSavedGallery()
+    && !window.confirm('浏览器里只能保存一个展厅。\n继续保存，会盖掉之前保存的那个展厅。\n\n想两个都留着，就先取消，用"导出文件"保存现在这个。')) return;
+  try {
+    saveToBrowser(state.data);
+  } catch (err) {
+    shell.toast(`没有保存成功：${err.message}`);
+    return;
+  }
+  isSavedGallery = true;
+  markSaved();
+  shell.setUnsaved(false);
+  shell.toast('已保存，下次打开还在');
+}
+
+function exportGallery() {
+  commitTyping();
+  try {
+    shell.toast(`已导出：${exportToFile(state.data)}`);
+  } catch (err) {
+    shell.toast(`没有导出成功：${err.message}`);
+  }
+}
+
+async function importGallery(file) {
+  let result;
+  try {
+    result = await readFromFile(file);
+  } catch (err) {
+    shell.toast(`没有导入：${err.message}`);
+    return; // 现在画的东西原样不动
+  }
+  if (!confirmDiscard(`导入「${result.gallery.name}」？`)) return;
+  // 导入的展厅只在屏幕上，还没存进浏览器，所以算"未保存"
+  switchGallery(() => replaceData(result.gallery), { unsaved: true });
+  shell.toast('已导入。想下次打开还在，记得点保存');
+}
+
+function openSaved() {
+  let result;
+  try {
+    result = readFromBrowser();
+  } catch (err) {
+    shell.toast(`读不出来：${err.message}`);
+    return;
+  }
+  if (!result) {
+    shell.toast('还没有保存过展厅');
+    return;
+  }
+  if (!confirmDiscard('回到上次保存的样子？')) return;
+  switchGallery(() => replaceData(result.gallery), { isSaved: true });
+}
+
+// 换掉整份图纸之前：有没保存的改动才问
+function confirmDiscard(question) {
+  commitTyping();
+  return !hasUnsavedChanges()
+    || window.confirm(`${question}\n\n现在这个展厅有没保存的改动，会丢掉。`);
+}
+
+function switchGallery(load, { unsaved = false, isSaved = false } = {}) {
   editor.resetTools();
   load();
+  isSavedGallery = isSaved;
+  if (!unsaved) markSaved();
+  shell.setUnsaved(hasUnsavedChanges());
   editor.frameAll();
 }
+
+// 属性面板里正在输入的数字，要离开输入框才生效；先让它生效，免得漏掉最后一个改动
+function commitTyping() {
+  if (document.activeElement?.matches('input')) document.activeElement.blur();
+}
+
+// 关网页 / 刷新时，有没保存的改动就让浏览器拦一下
+window.addEventListener('beforeunload', (e) => {
+  if (hasUnsavedChanges()) e.preventDefault();
+});
 
 function toggleGrid() {
   grid.visible = !grid.visible;
@@ -150,6 +246,12 @@ function toggleGrid() {
 
 // 全局捷径：Tab 切换模式、G 网格（两个模式都能用）
 window.addEventListener('keydown', (e) => {
+  // Ctrl + S 保存（在输入框里也有效），顺便挡住浏览器自己的"保存网页"
+  if ((e.ctrlKey || e.metaKey) && e.code === 'KeyS') {
+    e.preventDefault();
+    if (!e.repeat) saveGallery();
+    return;
+  }
   if (isTyping(e)) return;
   if (e.code === 'Tab') {
     e.preventDefault();
@@ -164,6 +266,7 @@ canvas.addEventListener('contextmenu', (e) => e.preventDefault());
 canvas.addEventListener('mousedown', (e) => { if (e.button === 1) e.preventDefault(); });
 
 setMode(CONFIG.startMode);
+if (startupError) shell.toast(`上次保存的展厅读不出来（${startupError.message}），先打开示例`);
 
 // ---------------- 主循环：每帧更新相机，然后画一帧 ----------------
 const clock = new THREE.Clock();

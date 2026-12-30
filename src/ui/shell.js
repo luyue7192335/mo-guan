@@ -26,6 +26,21 @@ export function createShell(handlers) {
   for (const btn of $$('[data-action]')) {
     btn.addEventListener('click', () => handlers.onAction(btn.dataset.action));
   }
+  // —— "图纸"菜单：点按钮开关；选了一项、点别处、按 Esc 都会收起 ——
+  const menu = $('#file-menu');
+  const menuButton = $('#file-menu-button');
+  function openMenu(open) {
+    menu.hidden = !open;
+    menuButton.setAttribute('aria-expanded', String(open));
+  }
+  menuButton.addEventListener('click', () => openMenu(menu.hidden));
+  document.addEventListener('click', (e) => {
+    if (!menuButton.contains(e.target)) openMenu(false);
+  });
+  window.addEventListener('keydown', (e) => {
+    if (e.key === 'Escape') openMenu(false);
+  });
+
   // 点完按钮把焦点还给 3D 画面，免得之后按空格/回车又触发了这个按钮
   document.addEventListener('click', (e) => {
     if (e.target.closest('button') && e.detail > 0) e.target.closest('button').blur();
@@ -110,6 +125,22 @@ export function createShell(handlers) {
       document.title = `${name} · 数字美术馆`;
     },
 
+    // 保存按钮：有没保存的改动时亮起一个紫点
+    setUnsaved(on) {
+      const btn = $('#save-button');
+      btn.classList.toggle('unsaved', on);
+      btn.title = on ? '有没保存的改动（Ctrl + S）' : '没有需要保存的改动';
+    },
+
+    // 弹出"选择文件"窗口，选好后调用 onFile(file)
+    chooseFile(onFile) {
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = '.json,application/json';
+      input.addEventListener('change', () => { if (input.files[0]) onFile(input.files[0]); });
+      input.click();
+    },
+
     setStats(data) {
       $('#stat-floors').textContent = data.floors.length;
       $('#stat-walls').textContent = data.walls.length;
@@ -183,7 +214,7 @@ export function createShell(handlers) {
     toast,
   };
 
-  // 屏幕上方的小提示，2 秒后自动消失（写成独立函数，方便直接传给别人用）
+  // 屏幕上方的小提示，几秒后自动消失（写成独立函数，方便直接传给别人用）
   function toast(message) {
     const el = $('#toast');
     el.textContent = message;
@@ -193,7 +224,7 @@ export function createShell(handlers) {
     void el.offsetWidth;
     el.style.animation = '';
     clearTimeout(toastTimer);
-    toastTimer = setTimeout(() => { el.hidden = true; }, 2200);
+    toastTimer = setTimeout(() => { el.hidden = true; }, 3500);
   }
 }
 

@@ -187,7 +187,7 @@ export function createPanel({ getData, onDeselect, toast }) {
     }
   }
 
-  // 删除：先问一句。撤销要到 M4 才有，所以提示写清楚
+  // 删除：先问一句。现在还没有撤销功能，所以提示写清楚
   function requestDelete() {
     if (!current) return;
     const data = getData();
@@ -197,7 +197,7 @@ export function createPanel({ getData, onDeselect, toast }) {
       const n = countArtworksOnWall(data, current.id);
       if (n > 0) message += `\n这面墙上挂着 ${n} 幅作品，会一起删掉。`;
     }
-    message += '\n\n删除后无法撤销（撤销功能在 M4 才有）。';
+    message += '\n\n删除后无法撤销。';
     if (!window.confirm(message)) return;
     const sel = current;
     hide();

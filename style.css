@@ -103,6 +103,55 @@ button { font: inherit; color: inherit; }
   text-overflow: ellipsis;
 }
 
+/* 保存按钮 + "图纸"菜单 */
+.file-actions { display: flex; gap: 6px; flex: none; }
+.file-menu-wrap { position: relative; }
+.file-btn {
+  position: relative;
+  height: 32px;
+  padding: 0 12px;
+  background: var(--ink-2);
+  border: 1px solid var(--line);
+  white-space: nowrap;
+  cursor: pointer;
+  transition: border-color 0.2s, background 0.2s;
+}
+.file-btn:hover, .file-btn[aria-expanded="true"] { border-color: var(--signal); background: var(--ink-3); }
+/* 有没保存的改动：边框变紫，右上角一个紫点 */
+.file-btn i { display: none; }
+.file-btn.unsaved { border-color: var(--signal); }
+.file-btn.unsaved i {
+  display: block;
+  position: absolute;
+  top: -4px; right: -4px;
+  width: 8px; height: 8px;
+  background: var(--signal);
+  box-shadow: 0 0 8px var(--signal-glow);
+}
+.file-menu {
+  position: absolute;
+  z-index: 2;
+  top: calc(100% + 16px); /* 从顶栏下沿开始 */
+  left: 0;
+  width: 240px;
+  padding: 6px 0;
+  background: var(--ink);
+  border: 1px solid var(--line-strong);
+  border-top: 3px solid var(--signal);
+}
+.file-menu button {
+  display: block;
+  width: 100%;
+  padding: 9px 14px;
+  background: transparent;
+  border: 0;
+  text-align: left;
+  cursor: pointer;
+}
+.file-menu button:hover, .file-menu button:focus-visible { background: var(--signal-soft); }
+.file-menu small { display: block; margin-top: 2px; color: var(--muted); font-size: 11px; }
+.file-menu hr { margin: 6px 0; border: 0; border-top: 1px solid var(--line); }
+
 /* 模式切换：两个大按钮，当前的那个底部有紫色粗线 */
 .mode-switch {
   display: flex;
@@ -215,9 +264,6 @@ html[data-mode="exhibit"] [data-for="build"] { display: none; }
   border-bottom: 1px solid var(--line);
 }
 .rail-title span { display: block; font-family: var(--font-cjk); font-size: 10px; letter-spacing: 0.1em; color: var(--dim); font-weight: 400; }
-
-/* 工具栏里第二个小标题（FILE 图纸），和上面的工具隔开 */
-.rail-title-sub { border-top: 1px solid var(--line-strong); }
 
 .tool {
   position: relative;
@@ -626,7 +672,9 @@ html[data-mode="exhibit"] .compass { bottom: calc(var(--status-h) + var(--gap) +
   .topbar { grid-template-columns: 1fr auto; }
   .stats { display: none; }
   .brand { padding: 0 12px; }
-  .brand .kicker { display: none; }
+  .brand { gap: 10px; }
+  .brand .kicker, .brand-mark { display: none; }
+  .file-btn { padding: 0 9px; }
   .mode-switch button { min-width: 0; padding: 0 12px; gap: 6px; }
   .mode-switch .idx { font-size: 20px; }
   .mode-switch small { display: none; }

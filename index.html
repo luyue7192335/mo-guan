@@ -33,6 +33,22 @@
         <p class="kicker">DIGITAL GALLERY</p>
         <h1 id="gallery-name">数字美术馆</h1>
       </div>
+
+      <!-- 整份图纸的操作：保存单独放外面，其他的收进"图纸"菜单 -->
+      <div class="file-actions">
+        <button type="button" class="file-btn" id="save-button" data-action="save">保存<i aria-hidden="true"></i></button>
+        <div class="file-menu-wrap" data-for="build">
+          <button type="button" class="file-btn" id="file-menu-button" aria-expanded="false" aria-controls="file-menu">图纸 ▾</button>
+          <div class="file-menu" id="file-menu" hidden>
+            <button type="button" data-action="export">导出文件<small>存成文件，可以备份、带到别的电脑</small></button>
+            <button type="button" data-action="import">导入文件<small>打开以前导出的展厅</small></button>
+            <hr>
+            <button type="button" data-action="open-saved">回到上次保存</button>
+            <button type="button" data-action="new-gallery">新建空白展厅</button>
+            <button type="button" data-action="load-demo">打开示例展厅</button>
+          </div>
+        </div>
+      </div>
     </div>
 
     <!-- 模式切换：建筑 / 展览 -->
@@ -73,17 +89,6 @@
     <button type="button" class="tool" data-tool="art" disabled title="M3 开放">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5h14v14H5z"/><path d="M5 16l4-4 3 3 3-4 4 5" class="thin"/></svg>
       <span>作品</span><em>SOON</em>
-    </button>
-
-    <!-- 整份图纸的操作 -->
-    <p class="rail-title rail-title-sub">FILE<span>图纸</span></p>
-    <button type="button" class="tool" data-action="new-gallery">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h8l4 4v14H6z"/><path d="M12 10v7M8.5 13.5h7" class="thin"/></svg>
-      <span>新建</span>
-    </button>
-    <button type="button" class="tool" data-action="load-demo">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 8l8-4 8 4-8 4z"/><path d="M4 12l8 4 8-4M4 16l8 4 8-4" class="thin"/></svg>
-      <span>示例</span>
     </button>
   </aside>
 

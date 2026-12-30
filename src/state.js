@@ -1,8 +1,8 @@
 // ============================================================
 //  state.js —— 数据（"图纸"）
 //  整个美术馆就是一份普通 JSON。3D 画面永远根据它画出来。
-//  打开时是示例展厅；M2b 起可以新建空白展厅、添加地面和墙。
-//  M4 再加自动保存、撤销/重做。
+//  打开时读上次保存的展厅，没保存过就用示例展厅。
+//  存取文件的部分在 storage/io.js；撤销/重做以后再加。
 // ============================================================
 
 import { CONFIG } from './config.js';
@@ -80,6 +80,7 @@ function createBlankGallery() {
 export const state = {
   data: null,
   revision: 0, // 图纸每改一次就 +1；别的模块用它判断"图纸变过没有"
+  savedRevision: 0, // 上次保存时的 revision；和现在不一样 = 有没保存的改动
 };
 
 // ---------------- "图纸变了"的通知 ----------------
@@ -98,13 +99,15 @@ function emitChange() {
 }
 
 // ---------------- 读入整份图纸 ----------------
-export function loadInitialData() {
-  state.data = createDemoGallery();
+// saved：上次保存的图纸；没有就用示例展厅
+export function loadInitialData(saved = null) {
+  state.data = saved || createDemoGallery();
   syncIds(state.data);
   return state.data;
 }
 
-function replaceData(data) {
+// 整份换掉
+export function replaceData(data) {
   state.data = data;
   syncIds(data);
   emitChange();
@@ -112,6 +115,14 @@ function replaceData(data) {
 
 export const loadDemoGallery = () => replaceData(createDemoGallery());
 export const loadBlankGallery = () => replaceData(createBlankGallery());
+
+// ---------------- 有没有未保存的改动 ----------------
+export const hasUnsavedChanges = () => state.revision !== state.savedRevision;
+
+// 记下"现在这个样子不需要再保存"（刚保存完，或者刚换上一份还没动过的图纸）
+export function markSaved() {
+  state.savedRevision = state.revision;
+}
 
 // ---------------- 添加东西 ----------------
 // 地面：rect = { x, z, width, depth }（左上角 + 长宽，米）
