@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { CONFIG } from '../config.js';
 import { isPlaceholder, paintPlaceholder } from './placeholderArt.js';
+import { getMedia } from '../storage/mediaStore.js';
 
 const cache = new Map();
 
@@ -52,25 +53,55 @@ export function frameMaterial(frame) {
     new THREE.MeshStandardMaterial({ color, roughness: frame === 'wood' ? 0.6 : 0.4 }));
 }
 
-// 作品画面。示例画用代码画；真正的图片在 M3 从图库里取
+// 图片还没读出来（或者找不到）时先用的灰色画面
+const BLANK = new THREE.DataTexture(new Uint8Array([120, 120, 120, 255]), 1, 1);
+BLANK.colorSpace = THREE.SRGBColorSpace;
+BLANK.needsUpdate = true;
+
+function prepare(texture) {
+  texture.colorSpace = THREE.SRGBColorSpace;
+  texture.anisotropy = 8;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// 从图库里读出图片，换到材质上。读图片要一点时间，所以是"先灰后有画"
+async function loadPicture(material, mediaId, key) {
+  const blob = await getMedia(mediaId);
+  if (!blob) {
+    cache.delete(key); // 不记住失败，下次重建时再试
+    return;
+  }
+  const url = URL.createObjectURL(blob);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    material.map = prepare(new THREE.Texture(image));
+    material.emissiveMap = material.map;
+  } catch {
+    cache.delete(key);
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+// 作品画面。示例画用代码画；真正的图片从图库里取
 export function artworkMaterial(artwork) {
   const key = `art:${artwork.mediaId}:${artwork.width}x${artwork.height}`;
   return cached(key, () => {
-    let texture = null;
-    if (isPlaceholder(artwork.mediaId)) {
-      const canvas = paintPlaceholder(artwork.mediaId, artwork.width / artwork.height);
-      texture = new THREE.CanvasTexture(canvas);
-      texture.colorSpace = THREE.SRGBColorSpace;
-      texture.anisotropy = 8;
-    }
+    const texture = isPlaceholder(artwork.mediaId)
+      ? prepare(new THREE.CanvasTexture(paintPlaceholder(artwork.mediaId, artwork.width / artwork.height)))
+      : BLANK;
     // 画面：主要靠射灯照亮；再加一点点"自发光"，关掉射灯时也不至于太暗
-    return new THREE.MeshStandardMaterial({
+    const material = new THREE.MeshStandardMaterial({
       map: texture,
-      color: texture ? '#ffffff' : '#888888',
       roughness: 0.9,
       emissive: '#ffffff',
       emissiveMap: texture,
       emissiveIntensity: CONFIG.artSpotlights ? 0.08 : 0.35,
     });
+    if (texture === BLANK) loadPicture(material, artwork.mediaId, key);
+    return material;
   });
 }

@@ -166,26 +166,29 @@ function handleAction(name) {
 }
 
 // ---------------- 保存 / 导出 / 导入 ----------------
-function saveGallery() {
+async function saveGallery() {
   commitTyping();
   if (!isSavedGallery && hasSavedGallery()
     && !window.confirm(t('save.overwrite'))) return;
+  const { data, revision } = state;
   try {
-    saveToBrowser(state.data);
+    await saveToBrowser(data);
   } catch (err) {
     shell.toast(t('save.failed', { reason: err.message }));
     return;
   }
-  isSavedGallery = true;
-  markSaved();
-  shell.setUnsaved(false);
+  if (state.data === data) { // 保存期间没有换成别的展厅
+    isSavedGallery = true;
+    markSaved(revision);
+    shell.setUnsaved(hasUnsavedChanges());
+  }
   shell.toast(t('save.done'));
 }
 
-function exportGallery() {
+async function exportGallery() {
   commitTyping();
   try {
-    shell.toast(t('export.done', { file: exportToFile(state.data) }));
+    shell.toast(t('export.done', { file: await exportToFile(state.data) }));
   } catch (err) {
     shell.toast(t('export.failed', { reason: err.message }));
   }

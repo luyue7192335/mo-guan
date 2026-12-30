@@ -74,6 +74,7 @@ const TEXT = {
   'data.id': ['编号 {id}', 'ID {id}'],
   'data.duplicate': ['编号 {id} 重复', 'duplicate ID {id}'],
   'data.noWall': ['{id} 挂的墙不存在', '{id} hangs on a missing wall'],
+  'data.noImage': ['{id} 的图片缺失或损坏', 'the image of {id} is missing or damaged'],
   'data.floors': ['地面列表', 'list of floors'],
   'data.walls': ['墙列表', 'list of walls'],
   'data.artworks': ['作品列表', 'list of artworks'],

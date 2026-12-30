@@ -67,8 +67,9 @@ export const loadBlankGallery = () => replaceData(createBlankGallery());
 export const hasUnsavedChanges = () => state.revision !== state.savedRevision;
 
 // 记下"现在这个样子不需要再保存"（刚保存完，或者刚换上一份还没动过的图纸）
-export function markSaved() {
-  state.savedRevision = state.revision;
+// revision：保存的是哪一次修改时的样子（保存图片要花点时间，期间可能又改了）
+export function markSaved(revision = state.revision) {
+  state.savedRevision = revision;
 }
 
 // ---------------- 添加东西 ----------------
